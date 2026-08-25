@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- For the notification-area icon. WinForms is part of the desktop runtime that
+         is already installed, so this costs nothing to deploy and saves hand-rolling
+         Shell_NotifyIcon interop. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>SanaToys</AssemblyName>
+    <RootNamespace>US88Control.App</RootNamespace>
+    <!-- Embeds the icon in the exe's Win32 resources, which is what Explorer, Alt-Tab,
+         the taskbar button and a pinned shortcut all read. Regenerate with
+         tools\Make-AppIcon.ps1. -->
+    <ApplicationIcon>Assets\US88Control.ico</ApplicationIcon>
+    <AssemblyTitle>SanaToys</AssemblyTitle>
+    <Product>SanaToys</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Modules\US88\US88.Core.csproj" />
+    <ProjectReference Include="..\Modules\DeepLCompanion\DeepLCompanion.Module.csproj" />
+    <ProjectReference Include="..\Modules\OpenRgbKnob\OpenRgbKnob.Module.csproj" />
+    <ProjectReference Include="..\Modules\UsbTree\UsbTree.Module.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Also as a WPF resource, so the window and the notification-area icon load the
+         same file rather than a second hand-drawn approximation of it. -->
+    <Resource Include="Assets\US88Control.ico" />
+  </ItemGroup>
+
+</Project>

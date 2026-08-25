@@ -1,0 +1,1044 @@
+<Window x:Class="US88Control.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:US88Control.App"
+        xmlns:usb="clr-namespace:SanaToys.UsbTree;assembly=SanaToys.UsbTree"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="SanaToys" Icon="/Assets/US88Control.ico"
+        Width="1240" Height="800"
+        MinWidth="960" MinHeight="680"
+        WindowStyle="None" ResizeMode="CanResize"
+        Background="{StaticResource B.Bg}"
+        TextOptions.TextFormattingMode="Ideal"
+        UseLayoutRounding="True"
+        WindowStartupLocation="CenterScreen">
+
+    <!-- Custom chrome, but through WindowChrome rather than a bare borderless window,
+         so Windows keeps doing the parts that are easy to get wrong: snap layouts,
+         edge resize, Aero snap, and the maximise behaviour on a multi-monitor desktop.
+         CaptionHeight is 0 because the title bar below handles its own dragging. -->
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="6"
+                            GlassFrameThickness="0" CornerRadius="0"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <app:RotationLabelConverter x:Key="RotLabel" />
+        <DataTemplate x:Key="RotationItem">
+            <TextBlock Text="{Binding Converter={StaticResource RotLabel}}" />
+        </DataTemplate>
+        <Style x:Key="HubTabControl" TargetType="TabControl">
+            <Setter Property="Background" Value="{StaticResource B.Bg}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="ItemsPanel">
+                <Setter.Value><ItemsPanelTemplate><StackPanel Orientation="Vertical" /></ItemsPanelTemplate></Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid KeyboardNavigation.TabNavigation="Local">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="19*" MinWidth="184" MaxWidth="216" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="#111419" BorderBrush="{StaticResource B.LineSoft}"
+                                    BorderThickness="0,0,1,0" Padding="10,14">
+                                <DockPanel LastChildFill="True">
+                                    <TextBlock DockPanel.Dock="Top" Text="TOOLS"
+                                               Style="{StaticResource T.Section}"
+                                               Margin="12,2,0,10" />
+                                    <ItemsPresenter KeyboardNavigation.TabIndex="1" HorizontalAlignment="Stretch" />
+                                </DockPanel>
+                            </Border>
+                            <Border Grid.Column="1" Background="{TemplateBinding Background}">
+                                <ContentPresenter x:Name="PART_SelectedContentHost"
+                                                  ContentSource="SelectedContent" />
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="HubTabItem" TargetType="TabItem">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="{StaticResource B.TextDim}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="FontFamily" Value="{StaticResource F.Display}" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="14,11" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Grid SnapsToDevicePixels="True" UseLayoutRounding="True">
+                            <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                    CornerRadius="7" Padding="{TemplateBinding Padding}" Margin="1">
+                                <ContentPresenter ContentSource="Header"
+                                                  HorizontalAlignment="Left"
+                                                  VerticalAlignment="Center" />
+                            </Border>
+                            <Border x:Name="Accent" Width="3" Margin="1,9,0,9"
+                                    HorizontalAlignment="Left" CornerRadius="0,2,2,0"
+                                    Background="Transparent" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#1A2028" />
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="#2B3440" />
+                                <Setter Property="Foreground" Value="{StaticResource B.Text}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{StaticResource B.SurfaceHi}" />
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="#344052" />
+                                <Setter TargetName="Accent" Property="Background" Value="{StaticResource B.Accent}" />
+                                <Setter Property="Foreground" Value="{StaticResource B.Text}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource F.Display}" />
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="PageDescription" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,8,0,0" />
+            <Setter Property="Foreground" Value="{StaticResource B.TextDim}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <HierarchicalDataTemplate x:Key="UsbNodeTemplate" DataType="{x:Type usb:UsbNode}" ItemsSource="{Binding Children}">
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Border Width="28" Height="20" CornerRadius="4" Background="#202735" BorderBrush="{StaticResource B.Line}" BorderThickness="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding IconText}" FontFamily="{StaticResource F.Mono}" FontSize="8.5" Foreground="{StaticResource B.AccentHi}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource T.Caption}" FontFamily="{StaticResource F.Mono}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
+        </HierarchicalDataTemplate>
+        <app:UpperCaseConverter x:Key="Upper" />
+        <DataTemplate x:Key="UpperItem">
+            <TextBlock Text="{Binding Converter={StaticResource Upper}}" />
+        </DataTemplate>
+    </Window.Resources>
+
+    <!-- These tooltips carry protocol detail, several lines of it. The 5 second default
+         hides them mid-sentence, and ToolTipService's timings inherit, so setting them
+         once here covers every control in the window. -->
+    <Border Background="{StaticResource B.Bg}" BorderBrush="{StaticResource B.Line}"
+            BorderThickness="1"
+            ToolTipService.InitialShowDelay="400"
+            ToolTipService.ShowDuration="30000"
+            ToolTipService.BetweenShowDelay="200">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- ================================================================
+                 Title bar
+                 ================================================================ -->
+            <Border Grid.Row="0" Height="42" Background="#12151A"
+                    BorderBrush="{StaticResource B.LineSoft}" BorderThickness="0,0,0,1"
+                    MouseLeftButtonDown="OnTitleBarMouseDown">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="14,0,0,0"
+                                VerticalAlignment="Center">
+                        <!-- The wordmark opens the about panel. Handling the button DOWN
+                             here keeps the title bar's drag handler from claiming it. -->
+                        <StackPanel Orientation="Horizontal" Background="Transparent"
+                                    Cursor="Hand"
+                                    MouseLeftButtonDown="OnTitleClaimClick"
+                                    MouseLeftButtonUp="OnAboutClick"
+                                    ToolTip="정보">
+                            <!-- A 1:4 mark, the panel's own proportion. -->
+                            <Border x:Name="TitleMark" Width="7" Height="26" CornerRadius="2">
+                                <Border.Background>
+                                    <SolidColorBrush x:Name="TitleMarkBrush"
+                                                     Color="{StaticResource C.Accent}" />
+                                </Border.Background>
+                            </Border>
+                            <TextBlock Text="SanaToys" Margin="10,0,0,0"
+                                       FontFamily="{StaticResource F.Display}" FontSize="12.5"
+                                       FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Border Width="1" Height="14" Background="{StaticResource B.Line}"
+                                Margin="12,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="CurrentToolTitle" Text="GENERAL"
+                                   Style="{StaticResource T.Caption}" />
+
+                        <Popup x:Name="AboutPopup" StaysOpen="False" AllowsTransparency="True"
+                               Placement="Bottom" VerticalOffset="8" PopupAnimation="Fade">
+                            <Border Background="{StaticResource B.SurfaceHi}"
+                                    BorderBrush="{StaticResource B.Line}" BorderThickness="1"
+                                    CornerRadius="10" Padding="18,16"
+                                    MouseLeftButtonDown="OnTitleClaimClick">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="26" ShadowDepth="6"
+                                                      Opacity="0.6" Color="Black" />
+                                </Border.Effect>
+                                <StackPanel Width="352">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="7" Height="22" CornerRadius="2"
+                                                Background="{StaticResource B.Accent}"
+                                                VerticalAlignment="Center" />
+                                        <TextBlock Text="SanaToys" Margin="10,0,0,0"
+                                                   FontFamily="{StaticResource F.Display}"
+                                                   FontSize="14" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock x:Name="VersionText" Text="v0.0"
+                                                   Style="{StaticResource T.Caption}"
+                                                   Margin="8,0,0,0"
+                                                   Background="Transparent"
+                                                   MouseLeftButtonUp="OnVersionClick" />
+                                    </StackPanel>
+
+                                    <TextBlock Margin="0,12,0,0" TextWrapping="Wrap"
+                                               Foreground="{StaticResource B.TextDim}"
+                                               FontSize="11.5" LineHeight="17"
+                                               Text="US88 Control과 DeepL Companion을 한 곳에서 실행하고 설정합니다." />
+
+                                    <Border Margin="0,14,0,0" Height="1"
+                                            Background="{StaticResource B.Line}" />
+
+                                    <Grid Margin="0,14,0,0">
+                                        <TextBlock Text="made by sana" FontSize="12.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource B.AccentHi}" />
+                                        <TextBlock x:Name="UptimeText" HorizontalAlignment="Right"
+                                                   Style="{StaticResource T.Mono}" Text="" />
+                                    </Grid>
+
+                                    <TextBlock x:Name="SecretBlock" Margin="0,14,0,0"
+                                               Style="{StaticResource T.Mono}" FontSize="10.5"
+                                               LineHeight="16" Visibility="Collapsed" />
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Button Style="{StaticResource Btn.Caption}"
+                                Click="OnMinimiseClick" ToolTip="최소화">
+                            <Path Style="{StaticResource CaptionGlyph}" Data="M 0,0 H 10" />
+                        </Button>
+                        <Button x:Name="MaximiseButton" Style="{StaticResource Btn.Caption}"
+                                Click="OnMaximiseClick" ToolTip="최대화">
+                            <Path Style="{StaticResource CaptionGlyph}"
+                                  Data="M 0.5,0.5 H 9.5 V 9.5 H 0.5 Z" />
+                        </Button>
+                        <Button Style="{StaticResource Btn.Close}"
+                                Click="OnCloseClick" ToolTip="닫기">
+                            <Path Style="{StaticResource CaptionGlyph}"
+                                  Data="M 0,0 L 10,10 M 10,0 L 0,10" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- The header inspector. Not reachable from any control: it is opened by
+                 typing the protocol's own magic bytes. -->
+            <Popup x:Name="InspectorPopup" StaysOpen="False" AllowsTransparency="True"
+                   Placement="Center" PopupAnimation="Fade">
+                <Border Background="#0C1016" BorderBrush="{StaticResource B.Accent}"
+                        BorderThickness="1" CornerRadius="10" Padding="18,16"
+                        MouseLeftButtonDown="OnTitleClaimClick">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="30" ShadowDepth="8" Opacity="0.7"
+                                          Color="Black" />
+                    </Border.Effect>
+                    <StackPanel Width="470">
+                        <Grid Margin="0,0,0,12">
+                            <TextBlock x:Name="InspectorTitle" Text="헤더 해부"
+                                       Style="{StaticResource T.Section}" Margin="0" />
+                            <TextBlock Text="아무 곳이나 클릭하면 닫힙니다"
+                                       HorizontalAlignment="Right"
+                                       Style="{StaticResource T.Caption}" />
+                        </Grid>
+                        <TextBlock x:Name="InspectorText" Style="{StaticResource T.Mono}"
+                                   FontSize="10.5" LineHeight="15"
+                                   LineStackingStrategy="BlockLineHeight" />
+                    </StackPanel>
+                </Border>
+            </Popup>
+
+            <!-- ================================================================
+                 Body
+
+                 Every row here has a fixed or content-driven height, and the rail parks
+                 its spare space in a trailing filler row. Before that, the preview took
+                 the leftover height, so stopping the stream shortened the status text
+                 and the thumbnail jumped in size.
+                 ================================================================ -->
+            <TabControl x:Name="HubTabs" Grid.Row="1" Style="{StaticResource HubTabControl}"
+                        ItemContainerStyle="{StaticResource HubTabItem}" SelectionChanged="OnHubTabChanged">
+                <TabItem Tag="General">
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="GeneralNavDot" Width="7" Height="7" Fill="{StaticResource B.Ok}" Margin="0,0,8,0"/><TextBlock Text="General"/></StackPanel></TabItem.Header>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <Grid Margin="24,22" MaxWidth="980" HorizontalAlignment="Stretch">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="SanaToys" Style="{StaticResource PageTitle}" />
+                                <TextBlock Style="{StaticResource PageDescription}"
+                                           Text="시작 및 트레이 동작을 설정합니다." />
+                            </StackPanel>
+                            <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,20,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="앱 동작" Style="{StaticResource T.Section}" />
+                                    <WrapPanel>
+                                        <CheckBox x:Name="WindowsStartupBox" Content="Windows 시작 시 자동 실행" Margin="0,3,22,3" Checked="OnWindowsStartupChanged" Unchecked="OnWindowsStartupChanged" />
+                                        <CheckBox x:Name="StartMinimisedBox" Content="트레이로 시작" Margin="0,3,22,3" Checked="OnSettingChanged" Unchecked="OnSettingChanged" />
+                                        <CheckBox x:Name="CloseToTrayBox" Content="닫으면 트레이로" Margin="0,3,22,3" Checked="OnSettingChanged" Unchecked="OnSettingChanged" />
+                                        <CheckBox x:Name="NotifyWhenHiddenBox" Content="트레이로 숨길 때 알림" Margin="0,3,0,3" Checked="OnSettingChanged" Unchecked="OnSettingChanged" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Tag="US88 Control">
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="Us88NavDot" Width="7" Height="7" Fill="{StaticResource B.TextFaint}" Margin="0,0,8,0"/><TextBlock Text="US88 Control"/></StackPanel></TabItem.Header>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Margin="24,22,24,0">
+                            <TextBlock Text="US88 Control" Style="{StaticResource PageTitle}" />
+                            <TextBlock Style="{StaticResource PageDescription}"
+                                       Text="Universal Screen 가상 스크린 중계기" />
+                        </StackPanel>
+                        <Grid Grid.Row="1" Margin="16,14,16,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="316" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="182" />
+                </Grid.RowDefinitions>
+
+                <!-- ======== settings column ======== -->
+                <ScrollViewer Grid.Row="0" Grid.Column="0" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0">
+                    <StackPanel>
+
+                        <!-- ============ capture ============ -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="캡처" Style="{StaticResource T.Section}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="52" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="화면" Style="{StaticResource T.Label}" />
+                                    <ComboBox x:Name="MonitorBox" Grid.Column="1"
+                                              SelectionChanged="OnMonitorChanged" />
+                                    <Button Grid.Column="2" Content="새로 검색" Margin="8,0,0,0"
+                                            Style="{StaticResource Btn.Subtle}"
+                                            Click="OnRefreshMonitors" />
+                                </Grid>
+
+                                <!-- W/H/X/Y are drag handles: press and pull sideways to
+                                     scrub the value, the way a Unity inspector field does.
+                                     Finding an alignment by retyping four-digit numbers
+                                     was the only option before. -->
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="52" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="영역" Style="{StaticResource T.Label}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <TextBlock Text="크기" Style="{StaticResource T.Caption}"
+                                                   Margin="0,0,8,0" />
+                                        <TextBlock Text="W" Style="{StaticResource T.Handle}"
+                                                   app:DragScrub.Target="{Binding ElementName=RegionW}"
+                                                   app:DragScrub.Step="2" app:DragScrub.Min="1"
+                                                   app:DragScrub.Max="16000"
+                                                   ToolTip="드래그하여 너비 조절. Shift 로 10배." />
+                                        <TextBox x:Name="RegionW" Width="74" Margin="5,0,0,0"
+                                                 app:InputFilter.Mode="Digits"
+                                                 KeyDown="OnRegionKeyDown" LostFocus="OnRegionLostFocus"
+                                                 ToolTip="너비 (픽셀)" />
+                                        <TextBlock Text="H" Style="{StaticResource T.Handle}"
+                                                   Margin="10,0,0,0"
+                                                   app:DragScrub.Target="{Binding ElementName=RegionH}"
+                                                   app:DragScrub.Step="2" app:DragScrub.Min="1"
+                                                   app:DragScrub.Max="16000"
+                                                   ToolTip="드래그하여 높이 조절. Shift 로 10배." />
+                                        <TextBox x:Name="RegionH" Width="74" Margin="5,0,0,0"
+                                                 app:InputFilter.Mode="Digits"
+                                                 KeyDown="OnRegionKeyDown" LostFocus="OnRegionLostFocus"
+                                                 ToolTip="높이 (픽셀)" />
+
+                                        <TextBlock Text="위치" Style="{StaticResource T.Caption}"
+                                                   Margin="16,0,8,0" />
+                                        <TextBlock Text="X" Style="{StaticResource T.Handle}"
+                                                   app:DragScrub.Target="{Binding ElementName=RegionX}"
+                                                   app:DragScrub.Step="2"
+                                                   ToolTip="드래그하여 X 좌표 조절. Shift 로 10배." />
+                                        <TextBox x:Name="RegionX" Width="74" Margin="5,0,0,0"
+                                                 app:InputFilter.Mode="SignedDigits"
+                                                 KeyDown="OnRegionKeyDown" LostFocus="OnRegionLostFocus"
+                                                 ToolTip="X (데스크톱 좌표, 음수 가능)" />
+                                        <TextBlock Text="Y" Style="{StaticResource T.Handle}"
+                                                   Margin="10,0,0,0"
+                                                   app:DragScrub.Target="{Binding ElementName=RegionY}"
+                                                   app:DragScrub.Step="2"
+                                                   ToolTip="드래그하여 Y 좌표 조절. Shift 로 10배." />
+                                        <TextBox x:Name="RegionY" Width="74" Margin="5,0,0,0"
+                                                 app:InputFilter.Mode="SignedDigits"
+                                                 KeyDown="OnRegionKeyDown" LostFocus="OnRegionLostFocus"
+                                                 ToolTip="Y (데스크톱 좌표, 음수 가능)" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="52" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Button Content="화면 전체" Style="{StaticResource Btn.Subtle}"
+                                                Click="OnRegionFull" />
+                                        <Button Content="비율 맞춤" Margin="6,0,0,0"
+                                                Style="{StaticResource Btn.Subtle}"
+                                                Click="OnRegionAspect"
+                                                ToolTip="선택한 화면에서 패널 비율에 맞는 최대 영역을 계산합니다" />
+                                        <Button Content="드래그 선택" Margin="6,0,0,0"
+                                                Style="{StaticResource Btn.Subtle}"
+                                                Click="OnRegionDrag" />
+
+                                        <Border Width="1" Background="{StaticResource B.Line}"
+                                                Margin="14,2" />
+
+                                        <TextBlock Text="방식" Style="{StaticResource T.Caption}" />
+                                        <ComboBox x:Name="BackendBox" Width="92" Margin="8,0,0,0"
+                                                  ItemTemplate="{StaticResource UpperItem}"
+                                                  SelectionChanged="OnSettingChanged"
+                                                  ToolTip="화면을 읽어오는 방식. AUTO 는 DXGI 를 먼저 시도하고 실패하면 GDI 로 전환합니다." />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- ============ output ============ -->
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="출력" Style="{StaticResource T.Section}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="52" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="방향" Style="{StaticResource T.Label}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <TextBlock Text="화면" Style="{StaticResource T.Caption}" />
+                                        <ComboBox x:Name="RotationBox" Width="112" Margin="8,0,0,0"
+                                                  ItemTemplate="{StaticResource RotationItem}"
+                                                  SelectionChanged="OnSettingChanged"
+                                                  ToolTip="패널에 보낼 화면의 회전. 캡처 영역의 모양에 맞춥니다. 가로로 긴 영역이면 90°, 이미 패널과 같은 세로 비율이면 회전 없음." />
+                                        <TextBlock Text="시계" Style="{StaticResource T.Caption}"
+                                                   Margin="16,0,0,0" />
+                                        <ComboBox x:Name="ClockRotationBox" Width="112" Margin="8,0,0,0"
+                                                  ItemTemplate="{StaticResource RotationItem}"
+                                                  SelectionChanged="OnSettingChanged"
+                                                  ToolTip="패널을 실제로 장착한 방향. PC 가 꺼져 있을 때 패널이 스스로 그리는 시계가 이 방향을 따릅니다." />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="52" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="화질" Style="{StaticResource T.Label}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <TextBlock Text="스케일" Style="{StaticResource T.Caption}" />
+                                        <ComboBox x:Name="ScalingBox" Width="96" Margin="8,0,0,0"
+                                                  SelectionChanged="OnSettingChanged" />
+                                        <TextBlock Text="JPEG" Style="{StaticResource T.Handle}"
+                                                   Margin="16,0,0,0"
+                                                   app:DragScrub.Target="{Binding ElementName=QualitySlider}"
+                                                   ToolTip="JPEG 품질. 높이면 선명해지고 전송량이 늘어납니다." />
+                                        <Slider x:Name="QualitySlider" Minimum="30" Maximum="100"
+                                                Width="104" Margin="8,0,0,0" TickFrequency="1"
+                                                ValueChanged="OnSettingChanged" />
+                                        <TextBlock x:Name="QualityText" Width="32" Margin="6,0,0,0"
+                                                   Style="{StaticResource T.Value}" />
+                                        <CheckBox x:Name="SmoothBox" Content="보간" Margin="14,0,0,0"
+                                                  Checked="OnSettingChanged" Unchecked="OnSettingChanged"
+                                                  ToolTip="축소할 때 부드럽게 보간합니다. 글자와 경계가 매끄러워지지만 CPU 사용량이 늘어납니다." />
+                                        <CheckBox x:Name="CursorBox" Content="커서" Margin="14,0,0,0"
+                                                  Checked="OnSettingChanged" Unchecked="OnSettingChanged"
+                                                  ToolTip="마우스 커서를 화면에 함께 표시합니다." />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="52" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="속도" Style="{StaticResource T.Handle}"
+                                               app:DragScrub.Target="{Binding ElementName=FpsSlider}"
+                                               ToolTip="초당 전송 프레임 수." />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Slider x:Name="FpsSlider" Minimum="1" Maximum="30" Width="132"
+                                                TickFrequency="1" ValueChanged="OnSettingChanged" />
+                                        <TextBlock x:Name="FpsText" Width="56" Margin="8,0,0,0"
+                                                   Style="{StaticResource T.Value}" />
+                                        <CheckBox x:Name="ThrottleBox" Content="정지 화면 절약"
+                                                  Margin="12,0,0,0"
+                                                  Checked="OnSettingChanged" Unchecked="OnSettingChanged"
+                                                  ToolTip="화면이 바뀌지 않는 동안 전송 간격을 오른쪽 값까지 늘립니다." />
+                                        <TextBox x:Name="IdleIntervalBox" Width="72" Margin="8,0,0,0"
+                                                 app:InputFilter.Mode="Digits"
+                                                 KeyDown="OnRegionKeyDown" LostFocus="OnRegionLostFocus"
+                                                 ToolTip="정지 화면일 때의 전송 간격 (ms)." />
+                                        <TextBlock Text="ms" Style="{StaticResource T.Handle}"
+                                                   Margin="5,0,0,0"
+                                                   app:DragScrub.Target="{Binding ElementName=IdleIntervalBox}"
+                                                   app:DragScrub.Step="50" app:DragScrub.Min="100"
+                                                   app:DragScrub.Max="10000"
+                                                   ToolTip="드래그하여 간격 조절. Shift 로 10배." />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- ============ panel device ============ -->
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="패널" Style="{StaticResource T.Section}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="52" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="밝기" Style="{StaticResource T.Handle}"
+                                               app:DragScrub.Target="{Binding ElementName=BrightnessSlider}"
+                                               ToolTip="패널 백라이트 밝기." />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Slider x:Name="BrightnessSlider" Minimum="0" Maximum="50"
+                                                Width="132" TickFrequency="1"
+                                                ValueChanged="OnSettingChanged"
+                                                ToolTip="0 ~ 50. 50 이 최대 밝기입니다." />
+                                        <TextBlock x:Name="BrightnessText" Width="68" Margin="8,0,0,0"
+                                                   Style="{StaticResource T.Value}" />
+                                        <CheckBox x:Name="OfflineClockBox" Margin="14,0,0,0"
+                                                  Content="오프라인 시계 설정 전송"
+                                                  Checked="OnSettingChanged" Unchecked="OnSettingChanged"
+                                                  ToolTip="PC 가 꺼진 뒤 패널이 스스로 시계를 표시하도록 설정을 전송합니다." />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- ============ LED ring ============ -->
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,12">
+                                    <TextBlock Text="LED 링" Style="{StaticResource T.Section}"
+                                               Margin="0" />
+                                    <TextBlock Text="별개 USB 장치" HorizontalAlignment="Right"
+                                               Style="{StaticResource T.Caption}" />
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="52" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="효과" Style="{StaticResource T.Label}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <ComboBox x:Name="LedModeBox" Width="130"
+                                                  SelectionChanged="OnLedSettingChanged" />
+                                        <!-- Colour only means something for the effects that
+                                             paint a single colour; the rest generate their
+                                             own. The whole group dims together so the
+                                             state is unmistakable. -->
+                                        <StackPanel x:Name="LedColorGroup" Orientation="Horizontal">
+                                        <TextBlock x:Name="LedColorLabel" Text="색"
+                                                   Style="{StaticResource T.Caption}"
+                                                   Margin="16,0,0,0" />
+                                        <TextBox x:Name="LedColorBox" Width="108" Margin="8,0,0,0"
+                                                 app:InputFilter.Mode="Rgb"
+                                                 KeyDown="OnRegionKeyDown" LostFocus="OnLedColorLostFocus"
+                                                 ToolTip="R,G,B (0 ~ 255)." />
+
+                                        <!-- The swatch is the way in to the palette: typing
+                                             three comma-separated numbers is a poor way to
+                                             pick a colour. -->
+                                        <Border x:Name="LedColorSwatch" Width="26" Height="26"
+                                                Margin="8,0,0,0" CornerRadius="5" Cursor="Hand"
+                                                BorderBrush="{StaticResource B.Line}"
+                                                BorderThickness="1"
+                                                MouseLeftButtonUp="OnSwatchClick"
+                                                ToolTip="클릭하면 색 팔레트가 열립니다." />
+
+                                        <Popup x:Name="ColorPopup" StaysOpen="False"
+                                               AllowsTransparency="True" Placement="Bottom"
+                                               VerticalOffset="6" PopupAnimation="Fade"
+                                               PlacementTarget="{Binding ElementName=LedColorSwatch}">
+                                            <Border Background="{StaticResource B.SurfaceHi}"
+                                                    BorderBrush="{StaticResource B.Line}"
+                                                    BorderThickness="1" CornerRadius="8"
+                                                    Padding="12">
+                                                <Border.Effect>
+                                                    <DropShadowEffect BlurRadius="22" ShadowDepth="5"
+                                                                      Opacity="0.55" Color="Black" />
+                                                </Border.Effect>
+                                                <StackPanel Width="216">
+                                                    <Grid Margin="0,0,0,10">
+                                                        <TextBlock Text="색 선택"
+                                                                   Style="{StaticResource T.Section}"
+                                                                   Margin="0" />
+                                                        <TextBlock x:Name="PaletteHexText"
+                                                                   HorizontalAlignment="Right"
+                                                                   Style="{StaticResource T.Mono}" />
+                                                    </Grid>
+
+                                                    <!-- Saturation left to right over the chosen
+                                                         hue, value top to bottom: the two white and
+                                                         black gradients on top of a solid hue are
+                                                         what make a Photoshop-style SV field. -->
+                                                    <Border CornerRadius="4" ClipToBounds="True"
+                                                            BorderThickness="1"
+                                                            BorderBrush="{StaticResource B.Line}">
+                                                        <Canvas x:Name="SvCanvas" Width="214" Height="150"
+                                                                MouseLeftButtonDown="OnSvMouseDown"
+                                                                MouseMove="OnSvMouseMove"
+                                                                MouseLeftButtonUp="OnPickerMouseUp">
+                                                            <Rectangle x:Name="SvBase" Width="214" Height="150" />
+                                                            <Rectangle Width="214" Height="150">
+                                                                <Rectangle.Fill>
+                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                                        <GradientStop Offset="0" Color="#FFFFFFFF" />
+                                                                        <GradientStop Offset="1" Color="#00FFFFFF" />
+                                                                    </LinearGradientBrush>
+                                                                </Rectangle.Fill>
+                                                            </Rectangle>
+                                                            <Rectangle Width="214" Height="150">
+                                                                <Rectangle.Fill>
+                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                                        <GradientStop Offset="0" Color="#00000000" />
+                                                                        <GradientStop Offset="1" Color="#FF000000" />
+                                                                    </LinearGradientBrush>
+                                                                </Rectangle.Fill>
+                                                            </Rectangle>
+                                                            <Ellipse x:Name="SvMarkerOuter" Width="15" Height="15"
+                                                                     IsHitTestVisible="False"
+                                                                     Stroke="#B0000000" StrokeThickness="1" />
+                                                            <Ellipse x:Name="SvMarker" Width="13" Height="13"
+                                                                     IsHitTestVisible="False"
+                                                                     Stroke="White" StrokeThickness="2" />
+                                                        </Canvas>
+                                                    </Border>
+
+                                                    <Border Margin="0,10,0,0" CornerRadius="3"
+                                                            ClipToBounds="True" BorderThickness="1"
+                                                            BorderBrush="{StaticResource B.Line}">
+                                                        <Canvas x:Name="HueCanvas" Width="214" Height="16"
+                                                                MouseLeftButtonDown="OnHueMouseDown"
+                                                                MouseMove="OnHueMouseMove"
+                                                                MouseLeftButtonUp="OnPickerMouseUp">
+                                                            <Rectangle Width="214" Height="16">
+                                                                <Rectangle.Fill>
+                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                                        <GradientStop Offset="0" Color="#FF0000" />
+                                                                        <GradientStop Offset="0.1667" Color="#FFFF00" />
+                                                                        <GradientStop Offset="0.3333" Color="#00FF00" />
+                                                                        <GradientStop Offset="0.5" Color="#00FFFF" />
+                                                                        <GradientStop Offset="0.6667" Color="#0000FF" />
+                                                                        <GradientStop Offset="0.8333" Color="#FF00FF" />
+                                                                        <GradientStop Offset="1" Color="#FF0000" />
+                                                                    </LinearGradientBrush>
+                                                                </Rectangle.Fill>
+                                                            </Rectangle>
+                                                            <Border x:Name="HueMarker" Width="5" Height="16"
+                                                                    IsHitTestVisible="False" CornerRadius="2"
+                                                                    BorderBrush="White" BorderThickness="2" />
+                                                        </Canvas>
+                                                    </Border>
+
+                                                    <Grid Margin="0,12,0,0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border x:Name="PickerPreview" Width="26" Height="26"
+                                                                CornerRadius="4" Margin="0,0,8,0"
+                                                                BorderThickness="1"
+                                                                BorderBrush="{StaticResource B.Line}" />
+                                                        <TextBlock Grid.Column="1" Text="#"
+                                                                   Style="{StaticResource T.Caption}"
+                                                                   Margin="0,0,6,0" />
+                                                        <TextBox x:Name="PaletteHexBox" Grid.Column="2"
+                                                                 app:InputFilter.Mode="Hex"
+                                                                 KeyDown="OnPaletteHexKeyDown"
+                                                                 ToolTip="RRGGBB 또는 RGB. Enter 로 적용." />
+                                                        <Button Grid.Column="3" Content="적용"
+                                                                Margin="8,0,0,0"
+                                                                Style="{StaticResource Btn.Subtle}"
+                                                                Click="OnPaletteHexApply" />
+                                                    </Grid>
+                                                </StackPanel>
+                                            </Border>
+                                        </Popup>
+                                        </StackPanel>
+
+                                        <TextBlock x:Name="LedColorUnusedNote"
+                                                   Text="이 효과는 색을 쓰지 않습니다"
+                                                   Style="{StaticResource T.Caption}"
+                                                   Margin="16,0,0,0" Visibility="Collapsed" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="52" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="세부" Style="{StaticResource T.Label}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <TextBlock Text="밝기" Style="{StaticResource T.Handle}"
+                                                   app:DragScrub.Target="{Binding ElementName=LedBrightnessSlider}"
+                                                   ToolTip="링 밝기." />
+                                        <Slider x:Name="LedBrightnessSlider" Minimum="0" Maximum="100"
+                                                Width="100" Margin="8,0,0,0" TickFrequency="1"
+                                                ValueChanged="OnLedSettingChanged" />
+                                        <TextBlock Text="속도" Style="{StaticResource T.Handle}"
+                                                   Margin="14,0,0,0"
+                                                   app:DragScrub.Target="{Binding ElementName=LedSpeedSlider}"
+                                                   ToolTip="효과가 변하는 속도." />
+                                        <Slider x:Name="LedSpeedSlider" Minimum="1" Maximum="10"
+                                                Width="78" Margin="8,0,0,0" TickFrequency="1"
+                                                ValueChanged="OnLedSettingChanged" />
+                                        <TextBlock Text="정렬" Style="{StaticResource T.Handle}"
+                                                   Margin="14,0,0,0"
+                                                   app:DragScrub.Target="{Binding ElementName=LedOffsetBox}"
+                                                   app:DragScrub.Min="0" app:DragScrub.Max="59"
+                                                   app:DragScrub.Wrap="True"
+                                                   ToolTip="드래그하여 시작 위치 조절." />
+                                        <TextBox x:Name="LedOffsetBox" Width="56" Margin="8,0,0,0"
+                                                 app:InputFilter.Mode="Digits"
+                                                 KeyDown="OnRegionKeyDown" LostFocus="OnLedColorLostFocus"
+                                                 ToolTip="링의 시작 위치를 돌립니다. 화면 색 반영을 실제 LED 위치에 맞출 때 씁니다." />
+                                        <CheckBox x:Name="LedReverseBox" Content="역방향"
+                                                  Margin="12,0,0,0"
+                                                  Checked="OnLedSettingChanged"
+                                                  Unchecked="OnLedSettingChanged" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Margin="0,12,0,0" Padding="10,7" CornerRadius="5"
+                                        Background="#11151B">
+                                    <TextBlock x:Name="LedStatusText" Text="—"
+                                               Style="{StaticResource T.Mono}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- ============ startup ============ -->
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="US88 시작 동작" Style="{StaticResource T.Section}" />
+                                <CheckBox x:Name="AutoStartMirrorBox" Content="SanaToys 실행 시 자동 전송" Checked="OnSettingChanged" Unchecked="OnSettingChanged" />
+                            </StackPanel>
+                        </Border>
+
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ======== device rail ======== -->
+                <Grid Grid.Row="0" Grid.Column="1" Margin="16,0,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" MinHeight="150" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Preview, framed like the panel it stands in for. -->
+                    <Border Grid.Row="0" Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid Margin="0,0,0,12">
+                                <TextBlock Text="미리보기" Style="{StaticResource T.Section}"
+                                           Margin="0" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <TextBlock Text="480 × 1920" Style="{StaticResource T.Caption}"
+                                               Margin="0,0,8,0" />
+                                    <Button x:Name="PreviewRotateButton" Content="0°"
+                                            Style="{StaticResource Btn.Subtle}"
+                                            Padding="7,2" MinWidth="46"
+                                            Click="OnPreviewRotate"
+                                            ToolTip="미리보기만 회전합니다. 패널을 돌려 장착했을 때 눈앞의 화면과 같은 방향으로 보기 위한 것으로, 전송되는 화면은 바뀌지 않습니다." />
+                                </StackPanel>
+                            </Grid>
+                            <!-- A Viewbox scales the 1:4 bezel to fit whichever way it is
+                                 turned, and takes the rail's leftover height. -->
+                            <Viewbox Grid.Row="1" Stretch="Uniform">
+                                <Border Padding="5" CornerRadius="9" Background="#0A0C10"
+                                        BorderBrush="{StaticResource B.Line}" BorderThickness="1">
+                                    <Border x:Name="PreviewFrame" Width="96" Height="384"
+                                            CornerRadius="5" Background="Black"
+                                            ClipToBounds="True"
+                                            MouseDown="OnPreviewMouseDown">
+                                        <Grid>
+                                            <Image x:Name="PreviewImage" Stretch="Uniform" />
+                                            <Rectangle x:Name="ScanlineOverlay"
+                                                       Visibility="Collapsed"
+                                                       IsHitTestVisible="False">
+                                                <Rectangle.Fill>
+                                                    <DrawingBrush TileMode="Tile" Viewport="0,0,1,3"
+                                                                  ViewportUnits="Absolute">
+                                                        <DrawingBrush.Drawing>
+                                                            <GeometryDrawing Brush="#59000000">
+                                                                <GeometryDrawing.Geometry>
+                                                                    <RectangleGeometry Rect="0,0,1,1" />
+                                                                </GeometryDrawing.Geometry>
+                                                            </GeometryDrawing>
+                                                        </DrawingBrush.Drawing>
+                                                    </DrawingBrush>
+                                                </Rectangle.Fill>
+                                            </Rectangle>
+                                        </Grid>
+                                    </Border>
+                                </Border>
+                            </Viewbox>
+                        </Grid>
+                    </Border>
+
+                    <!-- Status and the single primary action. -->
+                    <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="상태" Style="{StaticResource T.Section}" />
+
+                            <Border x:Name="StatePill" Padding="10,7" CornerRadius="5"
+                                    Background="#11151B" BorderThickness="1"
+                                    BorderBrush="{StaticResource B.Line}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="StateDot" Width="8" Height="8"
+                                             VerticalAlignment="Center"
+                                             Fill="{StaticResource B.TextFaint}" />
+                                    <TextBlock x:Name="StateText" Text="중지됨" Margin="9,0,0,0"
+                                               FontSize="13" FontWeight="SemiBold"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+
+                            <Button x:Name="StartStopButton" Content="전송 시작" Margin="0,12,0,0"
+                                    Style="{StaticResource Btn.Primary}" Click="OnStartStop" />
+
+                            <!-- Fixed height, so this card and everything above it keeps
+                                 still while the numbers change. -->
+                            <TextBlock x:Name="MetricsText" Text="—" Margin="0,12,0,0" Height="122"
+                                       Style="{StaticResource T.Mono}" TextWrapping="Wrap"
+                                       LineHeight="17" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- ======== log ======== -->
+                <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                        Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16,12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="로그" Style="{StaticResource T.Section}" Margin="0,0,0,8" />
+                        <TextBox x:Name="LogBox" Grid.Row="1" IsReadOnly="True"
+                                 Background="#0B0E13" BorderThickness="0" Padding="10,8"
+                                 Foreground="{StaticResource B.TextDim}"
+                                 VerticalContentAlignment="Top"
+                                 VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap"
+                                 HorizontalScrollBarVisibility="Auto" />
+                    </Grid>
+                </Border>
+            </Grid>
+                    </Grid>
+                </TabItem>
+                <TabItem Tag="DeepL Companion">
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="DeepLNavDot" Width="7" Height="7" Fill="{StaticResource B.TextFaint}" Margin="0,0,8,0"/><TextBlock Text="DeepL Companion"/></StackPanel></TabItem.Header>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <Grid Margin="24,22" MaxWidth="980" HorizontalAlignment="Stretch">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="DeepL Companion" Style="{StaticResource PageTitle}" />
+                                <TextBlock Style="{StaticResource PageDescription}" Text="원하는 텍스트를 선택하고, 즉시 번역." />
+                            </StackPanel>
+                            <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,20,0,0">
+                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="선택 번역" Style="{StaticResource T.Section}" />
+                                        <CheckBox x:Name="DeepLEnabledBox" Content="DeepL Companion 사용" Checked="OnDeepLEnabledChanged" Unchecked="OnDeepLEnabledChanged" />
+                                        <TextBlock Margin="0,10,24,0" Style="{StaticResource T.Caption}" TextWrapping="Wrap" Text="텍스트를 선택한 뒤 Alt+우클릭하면 DeepL 메뉴가 나타납니다." />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="번역 창 열기" MinWidth="126" VerticalAlignment="Center" Style="{StaticResource Btn.Primary}" Click="OnOpenDeepL" />
+                                </Grid>
+                            </Border>
+                            <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,12,0,0" MinHeight="180" VerticalAlignment="Top">
+                                <StackPanel><TextBlock Text="사용 방법" Style="{StaticResource T.Section}"/><TextBlock Foreground="{StaticResource B.TextDim}" TextWrapping="Wrap" LineHeight="22" Text="1. 번역할 텍스트를 선택합니다.&#x0a;2. Alt 키를 누른 채 우클릭합니다.&#x0a;3. ‘DeepL로 번역’을 선택합니다.&#x0a;&#x0a;Ctrl+A로 전체 선택하거나 단어를 더블 클릭한 뒤에도 사용할 수 있습니다."/></StackPanel>
+                            </Border>
+                        </Grid>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Tag="OpenRGB Knob">
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="OpenRgbNavDot" Width="7" Height="7" Fill="{StaticResource B.TextFaint}" Margin="0,0,8,0"/><TextBlock Text="OpenRGB Knob"/></StackPanel></TabItem.Header>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <Grid Margin="24,22" MaxWidth="980" HorizontalAlignment="Stretch">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="OpenRGB Knob" Style="{StaticResource PageTitle}" />
+                                <TextBlock Style="{StaticResource PageDescription}" Text="키보드 볼륨 노브로 OpenRGB 밝기 조절" />
+                            </StackPanel>
+                            <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,20,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="키 전환" Style="{StaticResource T.Section}" />
+                                    <CheckBox x:Name="OpenRgbKnobEnabledBox" Content="볼륨 키를 Effects Brightness로 사용" Checked="OnOpenRgbEnabledChanged" Unchecked="OnOpenRgbEnabledChanged" />
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/><ColumnDefinition Width="54"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="조절 단계" Style="{StaticResource T.Label}" />
+                                        <Slider x:Name="OpenRgbStepSlider" Grid.Column="1" Minimum="1" Maximum="25" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnOpenRgbStepChanged" />
+                                        <TextBlock x:Name="OpenRgbStepText" Grid.Column="2" Text="5%" Style="{StaticResource T.Value}" HorizontalAlignment="Right" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="OpenRGB 프로세스" Style="{StaticResource T.Section}" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse x:Name="OpenRgbStatusDot" Width="8" Height="8" Fill="{StaticResource B.TextFaint}" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="OpenRgbStatusText" Text="검색 중" Margin="9,0,0,0" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Row="3" Style="{StaticResource Card}" Margin="0,12,0,0" VerticalAlignment="Top">
+                                <StackPanel>
+                                    <TextBlock Text="키 동작" Style="{StaticResource T.Section}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Volume Up / Down" Style="{StaticResource T.Mono}" />
+                                        <TextBlock Grid.Column="1" Text="Effects Brightness 증가 / 감소" Foreground="{StaticResource B.TextDim}" />
+                                    </Grid>
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Mute" Style="{StaticResource T.Mono}" />
+                                        <TextBlock Grid.Column="1" Text="조명 끄기 / 이전 밝기 복원" Foreground="{StaticResource B.TextDim}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Tag="USB Tree">
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="UsbTreeNavDot" Width="7" Height="7" Fill="{StaticResource B.TextFaint}" Margin="0,0,8,0"/><TextBlock Text="USB Tree"/></StackPanel></TabItem.Header>
+                    <Grid Margin="16,14,16,16">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <StackPanel Margin="8,8,8,0">
+                            <TextBlock Text="USB Tree" Style="{StaticResource PageTitle}" />
+                            <TextBlock Style="{StaticResource PageDescription}" Text="USB 컨트롤러부터 Interface와 Endpoint까지 실제 연결 구조를 탐색합니다." />
+                        </StackPanel>
+
+                        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="8,18,8,12" Padding="12,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBox x:Name="UsbSearchBox" MinWidth="220" MaxWidth="420" HorizontalAlignment="Stretch" ToolTip="이름, VID:PID, Serial, Instance Path, Driver 검색" TextChanged="OnUsbSearchChanged" />
+                                <TextBlock x:Name="UsbCountText" Grid.Column="1" Margin="14,0" Style="{StaticResource T.Mono}" VerticalAlignment="Center" Text="검색 전" />
+                                <Button x:Name="UsbRefreshButton" Grid.Column="2" Content="새로고침" MinWidth="90" Click="OnUsbRefresh" />
+                            </Grid>
+                        </Border>
+
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="2*" MinWidth="300"/><ColumnDefinition Width="8"/><ColumnDefinition Width="3*" MinWidth="320"/></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource Card}" Padding="8">
+                                <TreeView x:Name="UsbTopologyTree" Background="Transparent" BorderThickness="0" Foreground="{StaticResource B.Text}" ItemTemplate="{StaticResource UsbNodeTemplate}" SelectedItemChanged="OnUsbNodeSelected" VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                                    <TreeView.Resources>
+                                        <Style TargetType="TreeViewItem">
+                                            <Setter Property="Padding" Value="3,2"/><Setter Property="Margin" Value="0,1"/><Setter Property="IsExpanded" Value="True"/>
+                                            <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+                                        </Style>
+                                    </TreeView.Resources>
+                                </TreeView>
+                            </Border>
+                            <GridSplitter Grid.Column="1" Width="8" Background="Transparent" HorizontalAlignment="Stretch" Cursor="SizeWE" />
+                            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="0">
+                                <Grid>
+                                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                                    <Border Padding="16,14,16,12" BorderBrush="{StaticResource B.Line}" BorderThickness="0,0,0,1">
+                                        <Grid>
+                                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                            <TextBlock x:Name="UsbDetailTitle" Text="장치를 선택하세요" FontFamily="{StaticResource F.Display}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock x:Name="UsbDetailSubtitle" Grid.Row="1" Margin="0,5,0,0" Style="{StaticResource T.Mono}" TextTrimming="CharacterEllipsis" />
+                                            <WrapPanel Grid.Row="2" Margin="0,12,0,0">
+                                                <Button Content="값 복사" Style="{StaticResource Btn.Subtle}" Click="OnCopyUsbDetails"/>
+                                                <Button Content="Instance Path" Style="{StaticResource Btn.Subtle}" Margin="8,0,0,0" Click="OnCopyUsbInstance"/>
+                                                <Button Content="VID:PID" Style="{StaticResource Btn.Subtle}" Margin="8,0,0,0" Click="OnCopyUsbVidPid"/>
+                                            </WrapPanel>
+                                        </Grid>
+                                    </Border>
+                                    <Grid Grid.Row="1">
+                                        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,12">
+                                            <ItemsControl x:Name="UsbPropertyList">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type usb:UsbProperty}">
+                                                        <Grid Margin="0,0,0,8">
+                                                            <Grid.ColumnDefinitions><ColumnDefinition Width="132"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Name}" Style="{StaticResource T.Label}" VerticalAlignment="Top" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding Value}" FontFamily="{StaticResource F.Mono}" FontSize="10.5" TextWrapping="Wrap" Foreground="{StaticResource B.Text}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                        <Border Grid.Row="1" BorderBrush="{StaticResource B.Line}" BorderThickness="0,1,0,0" Padding="16,12">
+                                            <Grid>
+                                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                                                <TextBlock Text="RAW DESCRIPTOR / TECHNICAL DETAIL" Style="{StaticResource T.Section}" Margin="0,0,0,8" />
+                                                <TextBox x:Name="UsbRawText" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontSize="10.5" />
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </TabItem>            </TabControl>
+        </Grid>
+    </Border>
+</Window>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>SanaToys.OpenRgbKnob</AssemblyName>
+    <RootNamespace>SanaToys.OpenRgbKnob</RootNamespace>
+  </PropertyGroup>
+</Project>
