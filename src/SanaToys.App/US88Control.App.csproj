@@ -26,6 +26,9 @@
     <ProjectReference Include="..\Modules\DeepLCompanion\DeepLCompanion.Module.csproj" />
     <ProjectReference Include="..\Modules\OpenRgbKnob\OpenRgbKnob.Module.csproj" />
     <ProjectReference Include="..\Modules\UsbTree\UsbTree.Module.csproj" />
+    <ProjectReference Include="..\Modules\CommandMedic\CommandMedic.Module.csproj" />
+    <ProjectReference Include="..\Modules\WindowCapture\WindowCapture.Module.csproj" />
+    <ProjectReference Include="..\Modules\ContextMenuCleaner\ContextMenuCleaner.Module.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -16,6 +16,8 @@ public sealed class CompanionForm : Form
     string? _pendingUrl;
     string? _pendingText;
     bool _allowClose;
+    bool _shuttingDown;
+    readonly CancellationTokenSource _lifetime = new();
 
     const int MaxTextLength = 3000; // URL 길이 보호
     const int BarHeight = 28; // 슬림 타이틀바
@@ -110,13 +112,17 @@ public sealed class CompanionForm : Form
             {
                 e.Cancel = true;
                 Hide();
+                return;
             }
+
+            BeginShutdown();
         };
 
         // 창을 숨기면 WebView2를 일시중단해 렌더러 메모리를 반납한다.
         // 페이지 상태는 유지되므로("잠자는 탭"과 동일) 다시 열 때 리로드 없이 즉시 깨어난다.
         VisibleChanged += (_, _) =>
         {
+            if (_shuttingDown) return;
             if (Visible) ResumeWeb();
             else SuspendWebAsync();
         };
@@ -125,21 +131,24 @@ public sealed class CompanionForm : Form
     /// <summary>창이 숨겨진 동안 WebView2 렌더러를 일시중단해 메모리를 반납.</summary>
     async void SuspendWebAsync()
     {
-        if (!_ready) return;
+        if (!_ready || _shuttingDown) return;
+        CancellationToken cancellationToken = _lifetime.Token;
         try
         {
             _web.Visible = false; // TrySuspendAsync는 컨트롤이 화면에서 숨겨져 있어야 성공한다
             _web.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
-            await Task.Delay(300); // 진행 중인 렌더링/입력 처리가 끝난 뒤 중단
-            if (!Visible) await _web.CoreWebView2.TrySuspendAsync();
+            await Task.Delay(300, cancellationToken); // 진행 중인 렌더링/입력 처리가 끝난 뒤 중단
+            if (!_shuttingDown && !Visible && !IsDisposed)
+                await _web.CoreWebView2.TrySuspendAsync();
         }
+        catch (OperationCanceledException) { }
         catch { }
     }
 
     /// <summary>숨김 중 일시중단했던 WebView2를 즉시 재개.</summary>
     void ResumeWeb()
     {
-        if (!_ready) return;
+        if (!_ready || _shuttingDown) return;
         try
         {
             _web.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
@@ -152,7 +161,35 @@ public sealed class CompanionForm : Form
     public void ForceClose()
     {
         _allowClose = true;
+        BeginShutdown();
         Close();
+    }
+
+    void BeginShutdown()
+    {
+        if (_shuttingDown) return;
+        _shuttingDown = true;
+        _ready = false;
+        _pendingUrl = null;
+        _pendingText = null;
+        _lifetime.Cancel();
+
+        // VisibleChanged에서 시작한 suspend 작업과 컨트롤 폐기가 겹치면
+        // WebView2 런타임이 종료 중 breakpoint 예외를 표시할 수 있다.
+        // 새 호출을 막은 뒤 브라우저 작업을 멈추고 컨트롤을 명시적으로 해제한다.
+        try { _web.CoreWebView2?.Stop(); } catch { }
+        try { Controls.Remove(_web); } catch { }
+        try { _web.Dispose(); } catch { }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            BeginShutdown();
+            _lifetime.Dispose();
+        }
+        base.Dispose(disposing);
     }
 
     static Button MakeBarButton(string text) => new()
@@ -228,6 +265,7 @@ public sealed class CompanionForm : Form
     /// (첫 번역이 페이지 로드 없이 텍스트 주입만으로 즉시 반응).</summary>
     public void Prewarm()
     {
+        if (_shuttingDown) return;
         _pendingUrl ??= "https://www.deepl.com/ko/translator";
         EnsureWebViewAsync();
     }
@@ -248,7 +286,7 @@ public sealed class CompanionForm : Form
 
     async void EnsureWebViewAsync()
     {
-        if (_initStarted) return;
+        if (_initStarted || _shuttingDown) return;
         _initStarted = true;
 
         // 창이 아직 표시된 적 없어도(프리웜) WebView2가 붙을 수 있게 핸들 강제 생성
@@ -260,6 +298,7 @@ public sealed class CompanionForm : Form
             "DeepLCompanion", "WebView2");
 
         Exception? first = await TryInitAsync(baseDir);
+        if (_shuttingDown) return;
         if (first != null)
         {
             Log("WebView2 초기화 실패(1차, " + baseDir + "): " + first);
@@ -267,6 +306,7 @@ public sealed class CompanionForm : Form
             RecreateWebView();
             string altDir = baseDir + "-" + Environment.TickCount;
             Exception? second = await TryInitAsync(altDir);
+            if (_shuttingDown) return;
             if (second != null)
             {
                 Log("WebView2 초기화 실패(2차, " + altDir + "): " + second);
@@ -291,6 +331,7 @@ public sealed class CompanionForm : Form
 
     void RecreateWebView()
     {
+        if (_shuttingDown) return;
         try { Controls.Remove(_web); _web.Dispose(); } catch { }
         _web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Bg };
         Controls.Add(_web);
@@ -302,8 +343,11 @@ public sealed class CompanionForm : Form
     {
         try
         {
+            if (_shuttingDown) return new OperationCanceledException();
             var env = await CoreWebView2Environment.CreateAsync(null, dataDir);
+            if (_shuttingDown) return new OperationCanceledException();
             await _web.EnsureCoreWebView2Async(env);
+            if (_shuttingDown) return new OperationCanceledException();
             _web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             _web.CoreWebView2.Settings.IsStatusBarEnabled = false; // 링크 호버 시 하단 URL 미리보기 숨김
 
@@ -394,6 +438,7 @@ public sealed class CompanionForm : Form
     document.addEventListener('DOMContentLoaded', start);
   else start();
 })();");
+            if (_shuttingDown) return new OperationCanceledException();
             // 새 창(팝업)은 같은 창에서 열기
             _web.CoreWebView2.NewWindowRequested += (_, e) =>
             {

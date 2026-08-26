@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -37,6 +38,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _usbRefreshDebounce;
     private UsbSnapshot _usbSnapshot = UsbSnapshot.Empty;
     private UsbNode? _selectedUsbNode;
+    private bool _loadingUsbPowerSetting;
     private HwndSource? _windowSource;
     private bool _usbRefreshRunning;
     private bool _usbRefreshQueued;
@@ -49,6 +51,10 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        WindowCapturePanel.NotificationRequested += (title, message, isError) =>
+            _tray.Notify(title, message, isError
+                ? System.Windows.Forms.ToolTipIcon.Error
+                : System.Windows.Forms.ToolTipIcon.Info);
 _service = new MirrorService(_settings);
         _service.Log += OnLog;
         _service.StatusChanged += OnStatus;
@@ -234,7 +240,7 @@ _service = new MirrorService(_settings);
         _led.Start();
         _service.PublishAmbient = _settings.LedMode == LedMode.Ambient;
         if (_settings.AutoStartMirroring) StartMirroring();
-        if (_settings.StartMinimised && !App.ForceShow)
+        if (App.ForceTray || (_settings.StartMinimised && !App.ForceShow))
         {
             StartHiddenAfterFirstRender();
         }
@@ -333,9 +339,34 @@ _service = new MirrorService(_settings);
     }
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        _windowSource = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+        IntPtr handle = new WindowInteropHelper(this).Handle;
+        _windowSource = HwndSource.FromHwnd(handle);
         _windowSource?.AddHook(OnWindowMessage);
+        ApplyRoundedWindowCorners(handle);
     }
+
+    /// <summary>
+    /// Ask the Windows 11 compositor for native rounded corners. WindowChrome's radius
+    /// remains as the Windows 10 fallback; DWM owns the real HWND silhouette where the
+    /// newer API is available and automatically removes rounding while maximised.
+    /// </summary>
+    private static void ApplyRoundedWindowCorners(IntPtr handle)
+    {
+        const int DwmwaWindowCornerPreference = 33;
+        const int DwmwcpRound = 2;
+        int preference = DwmwcpRound;
+        try
+        {
+            _ = DwmSetWindowAttribute(handle, DwmwaWindowCornerPreference,
+                ref preference, Marshal.SizeOf<int>());
+        }
+        catch (EntryPointNotFoundException) { }
+        catch (DllNotFoundException) { }
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(
+        IntPtr hwnd, int attribute, ref int value, int valueSize);
 
     private IntPtr OnWindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -400,6 +431,111 @@ _service = new MirrorService(_settings);
         UsbDetailSubtitle.Text = _selectedUsbNode.Subtitle;
         UsbPropertyList.ItemsSource = _selectedUsbNode.Properties;
         UsbRawText.Text = _selectedUsbNode.TechnicalText();
+
+        _loadingUsbPowerSetting = true;
+        try
+        {
+            UsbPowerManagementPanel.Visibility = _selectedUsbNode.PowerManagementAvailable
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            UsbAllowPowerOffBox.IsChecked = _selectedUsbNode.AllowComputerToTurnOff;
+            UsbAllowPowerOffBox.IsEnabled = _selectedUsbNode.PowerManagementAvailable;
+            UsbPowerManagementStatus.Text = _selectedUsbNode.PowerManagementAvailable
+                ? "Windows 장치 전원 관리 설정과 연결됨"
+                : "이 장치는 Windows 전원 관리 옵션을 제공하지 않습니다";
+        }
+        finally { _loadingUsbPowerSetting = false; }
+    }
+
+    private async void OnUsbPowerSettingChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loadingUsbPowerSetting || _selectedUsbNode is not { PowerManagementAvailable: true } node)
+            return;
+
+        bool requested = UsbAllowPowerOffBox.IsChecked == true;
+        bool previous = node.AllowComputerToTurnOff;
+        UsbAllowPowerOffBox.IsEnabled = false;
+        UsbPowerManagementStatus.Text = "Windows 전원 관리 설정을 적용하는 중…";
+        try
+        {
+            PowerUpdateResult result = await UsbPowerManagement.SetAsync(
+                node.PowerManagementInstanceName, requested);
+            if (result.RequiresElevation)
+                result = await SetUsbPowerWithElevationAsync(
+                    node.PowerManagementInstanceName, requested);
+            if (result.Success)
+            {
+                node.AllowComputerToTurnOff = requested;
+                int propertyIndex = node.Properties.FindIndex(p => p.Name == "Allow computer to turn off");
+                var property = new UsbProperty("Allow computer to turn off", requested ? "Enabled" : "Disabled");
+                if (propertyIndex >= 0) node.Properties[propertyIndex] = property;
+                else node.Properties.Add(property);
+                UsbPropertyList.Items.Refresh();
+                UsbRawText.Text = node.TechnicalText();
+                UsbPowerManagementStatus.Text = result.Message;
+            }
+            else
+            {
+                _loadingUsbPowerSetting = true;
+                UsbAllowPowerOffBox.IsChecked = previous;
+                UsbPowerManagementStatus.Text = result.Message;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _loadingUsbPowerSetting = true;
+            UsbAllowPowerOffBox.IsChecked = previous;
+            UsbPowerManagementStatus.Text = "설정 변경이 취소되었습니다";
+        }
+        finally
+        {
+            _loadingUsbPowerSetting = false;
+            UsbAllowPowerOffBox.IsEnabled = true;
+        }
+    }
+
+    private async Task<PowerUpdateResult> SetUsbPowerWithElevationAsync(
+        string instanceName, bool enabled)
+    {
+        MessageBoxResult answer = MessageBox.Show(this,
+            "USB 전원 관리 설정을 변경하려면 관리자 권한이 필요합니다.\n\n계속할까요?",
+            "USB 전원 관리", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes)
+            return new(false, false, "관리자 권한 요청을 취소했습니다.");
+
+        try
+        {
+            string executable = Environment.ProcessPath
+                ?? throw new InvalidOperationException("실행 파일 경로를 확인할 수 없습니다.");
+            string encodedInstance = Convert.ToBase64String(
+                System.Text.Encoding.UTF8.GetBytes(instanceName));
+            var startInfo = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = executable,
+                UseShellExecute = true,
+                Verb = "runas",
+                WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden,
+            };
+            startInfo.ArgumentList.Add("--set-usb-power");
+            startInfo.ArgumentList.Add(encodedInstance);
+            startInfo.ArgumentList.Add(enabled ? "1" : "0");
+            using System.Diagnostics.Process process = System.Diagnostics.Process.Start(startInfo)
+                ?? throw new InvalidOperationException("관리자 권한 프로세스를 시작하지 못했습니다.");
+            await process.WaitForExitAsync();
+            return process.ExitCode == 0
+                ? new(true, false, enabled
+                    ? "Windows가 절전을 위해 이 장치를 끌 수 있습니다."
+                    : "이 장치의 자동 전원 끄기를 차단했습니다.")
+                : new(false, false, $"관리자 권한 설정 작업이 실패했습니다 (exit {process.ExitCode}).");
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            return new(false, false, "관리자 권한 요청을 취소했습니다.");
+        }
+        catch (Exception ex)
+        {
+            return new(false, false, "관리자 권한 설정 작업을 시작하지 못했습니다: " + ex.Message);
+        }
     }
 
     private void OnCopyUsbDetails(object sender, RoutedEventArgs e)

@@ -50,6 +50,27 @@
         <CornerRadius x:Key="R.Ctl">5</CornerRadius>
         <CornerRadius x:Key="R.Card">10</CornerRadius>
 
+        <!-- Shared title icons. Individual tools supply their own geometry, while the
+             frame and rounded stroke language keep the family visually coherent. -->
+        <Style x:Key="ToolIconFrame" TargetType="Border">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Margin" Value="0,0,11,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="ToolIconStroke" TargetType="Path">
+            <Setter Property="Stroke" Value="{StaticResource B.AccentHi}" />
+            <Setter Property="StrokeThickness" Value="2.25" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="StrokeLineJoin" Value="Round" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="SnapsToDevicePixels" Value="False" />
+        </Style>
+
         <!-- ================================================================
              Text
              ================================================================ -->

@@ -27,19 +27,21 @@ public sealed class UsbNativeEnumerator
     public UsbSnapshot Capture(CancellationToken cancellationToken = default)
     {
         DeviceCatalog catalog = DeviceCatalog.Read();
+        IReadOnlyDictionary<string, UsbPowerManagement.Entry> powerCatalog = UsbPowerManagement.ReadCatalog();
         var controllers = new List<UsbNode>();
         int count = 0;
         foreach (DeviceInterface controller in EnumerateInterfaces(HostControllerGuid))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var node = ControllerNode(controller);
+            var node = ControllerNode(controller, powerCatalog);
             controllers.Add(node);
             try
             {
                 using SafeFileHandle handle = Open(controller.Path);
                 string rootPath = QueryRootHubName(handle);
                 if (!string.IsNullOrWhiteSpace(rootPath))
-                    node.Children.Add(ReadHub(rootPath, true, catalog, cancellationToken, ref count, new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+                    node.Children.Add(ReadHub(rootPath, true, catalog, powerCatalog, cancellationToken,
+                        ref count, new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
             }
             catch (Exception ex)
             {
@@ -49,7 +51,8 @@ public sealed class UsbNativeEnumerator
         return new(controllers, DateTime.Now, count);
     }
 
-    static UsbNode ControllerNode(DeviceInterface item)
+    static UsbNode ControllerNode(DeviceInterface item,
+        IReadOnlyDictionary<string, UsbPowerManagement.Entry> powerCatalog)
     {
         DeviceMeta m = item.Meta;
         var node = new UsbNode
@@ -62,16 +65,20 @@ public sealed class UsbNativeEnumerator
             Driver=m.Service,
             Manufacturer=m.Manufacturer,
         };
+        ApplyPowerSetting(node, powerCatalog);
         return AddMeta(node, m).Add("Device interface", item.Path);
     }
 
-    static UsbNode ReadHub(string hubPath, bool root, DeviceCatalog catalog, CancellationToken token,
-        ref int count, HashSet<string> visited)
+    static UsbNode ReadHub(string hubPath, bool root, DeviceCatalog catalog,
+        IReadOnlyDictionary<string, UsbPowerManagement.Entry> powerCatalog,
+        CancellationToken token, ref int count, HashSet<string> visited)
     {
         string normalized = NormalizeDevicePath(hubPath);
+        string instanceId = InstanceIdFromDevicePath(hubPath);
         var hub = new UsbNode { Kind=root ? UsbNodeKind.RootHub : UsbNodeKind.Hub,
-            Name=root ? "USB Root Hub" : "USB Hub", InstancePath=hubPath };
+            Name=root ? "USB Root Hub" : "USB Hub", InstancePath=instanceId };
         hub.Add("Hub device path", hubPath);
+        ApplyPowerSetting(hub, powerCatalog);
         if (!visited.Add(normalized)) return hub.Add("Topology", "순환 참조 감지");
         try
         {
@@ -89,18 +96,32 @@ public sealed class UsbNativeEnumerator
                 emptyRun = 0;
                 if (info.Value.Status == 0) continue;
                 count++;
-                UsbNode device = CreateDevice(handle, port, info.Value, catalog);
+                UsbNode device = CreateDevice(handle, port, info.Value, catalog, powerCatalog);
                 hub.Children.Add(device);
                 if (info.Value.IsHub)
                 {
                     string childName = QueryName(handle, IoctlGetNodeConnectionName, port);
                     if (!string.IsNullOrWhiteSpace(childName))
                     {
-                        UsbNode childHub = ReadHub(childName, false, catalog, token, ref count, visited);
+                        UsbNode childHub = ReadHub(childName, false, catalog, powerCatalog, token, ref count, visited);
                         childHub.Name = device.Name;
                         childHub.Subtitle = device.Subtitle;
                         childHub.PortNumber = port;
                         childHub.VendorId = device.VendorId; childHub.ProductId = device.ProductId;
+                        childHub.InstancePath = device.InstancePath;
+                        childHub.DriverKey = device.DriverKey;
+                        childHub.Driver = device.Driver;
+                        childHub.Manufacturer = device.Manufacturer;
+                        childHub.Product = device.Product;
+                        childHub.Serial = device.Serial;
+                        childHub.UsbVersion = device.UsbVersion;
+                        childHub.Speed = device.Speed;
+                        childHub.Power = device.Power;
+                        childHub.DeviceClass = device.DeviceClass;
+                        childHub.ConnectionStatus = device.ConnectionStatus;
+                        childHub.PowerManagementAvailable = device.PowerManagementAvailable;
+                        childHub.AllowComputerToTurnOff = device.AllowComputerToTurnOff;
+                        childHub.PowerManagementInstanceName = device.PowerManagementInstanceName;
                         childHub.Properties.InsertRange(0, device.Properties);
                         childHub.RawDescriptors = device.RawDescriptors;
                         hub.Children[^1] = childHub;
@@ -113,7 +134,8 @@ public sealed class UsbNativeEnumerator
         return hub;
     }
 
-    static UsbNode CreateDevice(SafeFileHandle hub, int port, ConnectionInfo info, DeviceCatalog catalog)
+    static UsbNode CreateDevice(SafeFileHandle hub, int port, ConnectionInfo info, DeviceCatalog catalog,
+        IReadOnlyDictionary<string, UsbPowerManagement.Entry> powerCatalog)
     {
         string driverKey = QueryName(hub, IoctlGetNodeConnectionDriverKeyName, port);
         DeviceMeta meta = catalog.ByDriverKey.TryGetValue(driverKey, out DeviceMeta? found) ? found : new();
@@ -144,6 +166,7 @@ public sealed class UsbNativeEnumerator
             DeviceClass=ClassName(d.DeviceClass, d.DeviceSubClass, d.DeviceProtocol),
             ConnectionStatus=StatusName(info.Status),
         };
+        ApplyPowerSetting(node, powerCatalog);
         AddMeta(node, meta)
             .Add("Port", port).Add("Connection status", node.ConnectionStatus).Add("USB version", node.UsbVersion)
             .Add("Speed", node.Speed).Add("VID:PID", node.VidPid).Add("bcdDevice", Bcd(d.BcdDevice))
@@ -171,6 +194,17 @@ public sealed class UsbNativeEnumerator
         .Add("Class GUID", m.ClassGuid).Add("Hardware IDs", m.HardwareId)
         .Add("Location", m.Location).Add("Location paths", m.LocationPaths)
         .Add("PDO name", m.PdoName).Add("Enumerator", m.Enumerator);
+
+    static void ApplyPowerSetting(UsbNode node,
+        IReadOnlyDictionary<string, UsbPowerManagement.Entry> powerCatalog)
+    {
+        string key = UsbPowerManagement.NormalizeInstanceId(node.InstancePath);
+        if (string.IsNullOrWhiteSpace(key) || !powerCatalog.TryGetValue(key, out var entry)) return;
+        node.PowerManagementAvailable = true;
+        node.AllowComputerToTurnOff = entry.Enabled;
+        node.PowerManagementInstanceName = entry.InstanceName;
+        node.Add("Allow computer to turn off", entry.Enabled ? "Enabled" : "Disabled");
+    }
 
     static HubInfo QueryHubInfo(SafeFileHandle hub)
     {
@@ -248,6 +282,18 @@ public sealed class UsbNativeEnumerator
     }
 
     static string NormalizeDevicePath(string name) => name.StartsWith("\\\\?\\",StringComparison.Ordinal) ? name : "\\\\.\\"+name.TrimStart('\\');
+    static string InstanceIdFromDevicePath(string path)
+    {
+        string value = path;
+        if (value.StartsWith("\\\\?\\", StringComparison.Ordinal) || value.StartsWith("\\\\.\\", StringComparison.Ordinal))
+            value = value[4..];
+        string[] parts = value.Split('#');
+        if (parts.Length < 2) return path;
+        string device = parts[0];
+        if (!device.Equals("USB", StringComparison.OrdinalIgnoreCase)) device = "USB\\" + device;
+        else if (parts.Length >= 3) return $"USB\\{parts[1]}\\{parts[2]}";
+        return $"{device}\\{parts[1]}";
+    }
     static string First(params string?[] values) => values.FirstOrDefault(v=>!string.IsNullOrWhiteSpace(v)) ?? "";
     static string SerialFromInstance(string instance) { int p=instance.LastIndexOf('\\'); return p>=0 ? instance[(p+1)..] : ""; }
     static string Bcd(ushort value)=>$"{value>>8:X}.{value&0xFF:X2}";
@@ -332,7 +378,22 @@ public sealed class UsbNativeEnumerator
             InfPath = key.GetValue("InfPath")?.ToString() ?? "";
             InfSection = key.GetValue("InfSection")?.ToString() ?? "";
         }
-        static string Prop(IntPtr set,SP_DEVINFO_DATA d,uint p){byte[] b=new byte[8192];return SetupDiGetDeviceRegistryProperty(set,ref d,p,out _,b,(uint)b.Length,out _)?Encoding.Unicode.GetString(b).TrimEnd('\0').Replace("\0","; "):"";}
+        static string Prop(IntPtr set, SP_DEVINFO_DATA d, uint p)
+        {
+            const uint RegSz = 1, RegExpandSz = 2, RegMultiSz = 7;
+            byte[] buffer = new byte[8192];
+            if (!SetupDiGetDeviceRegistryProperty(set, ref d, p, out uint type,
+                    buffer, (uint)buffer.Length, out uint needed)) return "";
+            if (type is not (RegSz or RegExpandSz or RegMultiSz) || needed < 2) return "";
+
+            int bytes = Math.Min((int)needed, buffer.Length) & ~1;
+            string raw = Encoding.Unicode.GetString(buffer, 0, bytes);
+            string[] values = raw.Split('\0', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (values.Length == 0) return "";
+            return type == RegMultiSz
+                ? string.Join(Environment.NewLine, values.Distinct(StringComparer.OrdinalIgnoreCase))
+                : values[0];
+        }
         static string GetInstanceId(IntPtr set,SP_DEVINFO_DATA d){var b=new StringBuilder(1024);return SetupDiGetDeviceInstanceId(set,ref d,b,b.Capacity,out _)?b.ToString():"";}
     }
     readonly record struct HubInfo(int PortCount, ushort Characteristics, byte PowerOnDelay, byte ControllerCurrent);

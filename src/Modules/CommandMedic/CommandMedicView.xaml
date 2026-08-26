@@ -1,0 +1,347 @@
+<UserControl x:Class="SanaToys.CommandMedic.CommandMedicView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="{StaticResource F.Ui}"
+             Background="{StaticResource B.Bg}">
+    <UserControl.Resources>
+        <!-- The terminal identity stays inside the input surface. Surrounding chrome
+             deliberately uses the shared SanaToys design tokens. -->
+        <SolidColorBrush x:Key="CM.Terminal" Color="#0A120E"/>
+        <SolidColorBrush x:Key="CM.TerminalTop" Color="#0D1712"/>
+        <SolidColorBrush x:Key="CM.TerminalLine" Color="#244332"/>
+        <SolidColorBrush x:Key="CM.TerminalText" Color="#B7EBC9"/>
+        <SolidColorBrush x:Key="CM.TerminalDim" Color="#6F9C80"/>
+
+        <Style x:Key="CM.Card" TargetType="Border" BasedOn="{StaticResource Card}"/>
+
+        <!-- MainWindow-scoped resources are not visible while a module's BAML is
+             constructed. Mirror the shared page hierarchy using application tokens. -->
+        <Style x:Key="CM.PageTitle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource F.Display}"/>
+            <Setter Property="FontSize" Value="24"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="CM.PageDescription" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource B.TextDim}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <Style x:Key="CM.Eyebrow" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource F.Display}"/>
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource B.TextDim}"/>
+        </Style>
+
+        <Style x:Key="CM.StatusBadge" TargetType="Border">
+            <Setter Property="Background" Value="#24191A"/>
+            <Setter Property="BorderBrush" Value="#5A3034"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <DataTemplate x:Key="StatusCell">
+            <Border x:Name="Badge" Style="{StaticResource CM.StatusBadge}">
+                <TextBlock x:Name="Label" Text="{Binding Status}"
+                           FontFamily="{StaticResource F.Mono}" FontSize="10"
+                           FontWeight="SemiBold" Foreground="{StaticResource B.Bad}"/>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="READY">
+                    <Setter TargetName="Badge" Property="Background" Value="#13251D"/>
+                    <Setter TargetName="Badge" Property="BorderBrush" Value="#285940"/>
+                    <Setter TargetName="Label" Property="Foreground" Value="{StaticResource B.Ok}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="PACKAGE FOUND">
+                    <Setter TargetName="Badge" Property="Background" Value="#172238"/>
+                    <Setter TargetName="Badge" Property="BorderBrush" Value="#304A78"/>
+                    <Setter TargetName="Label" Property="Foreground" Value="{StaticResource B.AccentHi}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <Style x:Key="CM.TerminalEditor" TargetType="TextBox">
+            <Setter Property="FontFamily" Value="{StaticResource F.Mono}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextBlock.LineHeight" Value="19"/>
+            <Setter Property="Foreground" Value="{StaticResource CM.TerminalText}"/>
+            <Setter Property="CaretBrush" Value="{StaticResource B.Ok}"/>
+            <Setter Property="SelectionBrush" Value="#466F57"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="14,12"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CM.Grid" TargetType="DataGrid">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource B.LineSoft}"/>
+            <Setter Property="RowBackground" Value="Transparent"/>
+            <Setter Property="AlternatingRowBackground" Value="#11161D"/>
+            <Setter Property="ColumnHeaderHeight" Value="36"/>
+            <Setter Property="RowHeight" Value="44"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="CanUserDeleteRows" Value="False"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="SelectionUnit" Value="FullRow"/>
+            <Setter Property="RowHeaderWidth" Value="0"/>
+        </Style>
+
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#13171D"/>
+            <Setter Property="Foreground" Value="{StaticResource B.TextFaint}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource B.Line}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="FontFamily" Value="{StaticResource F.Display}"/>
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style TargetType="DataGridCell">
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        </Style>
+
+        <Style TargetType="DataGridRow">
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#1A2028"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#1D2B44"/>
+                    <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="24,22,24,18" MaxWidth="1040" HorizontalAlignment="Stretch">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Border Style="{StaticResource ToolIconFrame}">
+                        <Viewbox Width="20" Height="20">
+                            <Grid Width="24" Height="24">
+                                <Path Style="{StaticResource ToolIconStroke}" Stroke="{StaticResource B.Ok}"
+                                      Data="M5,3.5 H19 Q21,3.5 21,5.5 V12.5 M3,15 V5.5 Q3,3.5 5,3.5 M3,7 H21 M7,10 L9.5,12 L7,14 M12,14 H14.5"/>
+                                <Path Style="{StaticResource ToolIconStroke}" Stroke="{StaticResource B.AccentHi}"
+                                      Data="M18,14 V22 M14,18 H22"/>
+                            </Grid>
+                        </Viewbox>
+                    </Border>
+                    <TextBlock Text="Command Medic" Style="{StaticResource CM.PageTitle}"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock Margin="0,9,0,0" Style="{StaticResource CM.PageDescription}"
+                           Text="PowerShell 명령을 실행하지 않고 분석해, 현재 PC에서 사용할 수 있는 명령과 필요한 패키지를 진단합니다."/>
+            </StackPanel>
+
+            <Border Grid.Column="1" VerticalAlignment="Top" Margin="18,2,0,0"
+                    CornerRadius="6" Background="#141B17" BorderBrush="#294334"
+                    BorderThickness="1" Padding="10,6">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="7" Height="7" Fill="{StaticResource B.Ok}"
+                             VerticalAlignment="Center" Margin="0,0,7,0"/>
+                    <TextBlock Text="NO EVAL / NO INVOKE" Style="{StaticResource T.Mono}"
+                               Foreground="{StaticResource B.Ok}" FontSize="10"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="1" Style="{StaticResource CM.Card}" Margin="0,20,0,12" Padding="0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="188"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid Margin="16,13,16,11">
+                    <TextBlock Text="COMMAND INPUT" Style="{StaticResource CM.Eyebrow}"/>
+                    <TextBlock HorizontalAlignment="Right" Style="{StaticResource T.Caption}"
+                               Text="입력은 데이터로만 취급됩니다"/>
+                </Grid>
+
+                <Border Grid.Row="1" Margin="12,0" CornerRadius="7"
+                        Background="{StaticResource CM.Terminal}"
+                        BorderBrush="{StaticResource CM.TerminalLine}" BorderThickness="1">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="32"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Border Background="{StaticResource CM.TerminalTop}"
+                                BorderBrush="{StaticResource CM.TerminalLine}" BorderThickness="0,0,0,1"
+                                CornerRadius="7,7,0,0">
+                            <Grid Margin="12,0">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="6" Height="6" Fill="#4A6252" Margin="0,0,6,0"/>
+                                    <Ellipse Width="6" Height="6" Fill="#4A6252" Margin="0,0,6,0"/>
+                                    <Ellipse Width="6" Height="6" Fill="{StaticResource B.Ok}"/>
+                                    <TextBlock Text="PowerShell · analysis buffer" Margin="10,0,0,0"
+                                               FontFamily="{StaticResource F.Mono}" FontSize="10"
+                                               Foreground="{StaticResource CM.TerminalDim}"/>
+                                </StackPanel>
+                                <TextBlock Text="Ctrl+Enter to analyze" HorizontalAlignment="Right"
+                                           VerticalAlignment="Center" FontFamily="{StaticResource F.Mono}"
+                                           FontSize="10" Foreground="{StaticResource CM.TerminalDim}"/>
+                            </Grid>
+                        </Border>
+                        <TextBox x:Name="CommandBox" Grid.Row="1"
+                                 Style="{StaticResource CM.TerminalEditor}"
+                                 AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                 SpellCheck.IsEnabled="False"
+                                 AutomationProperties.Name="분석할 PowerShell 명령"/>
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Row="2" Margin="16,11,16,13">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="InputMetrics" Style="{StaticResource T.Mono}"
+                               VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Content="붙여넣기" Style="{StaticResource Btn.Subtle}"
+                            Click="OnPaste"/>
+                    <Button Grid.Column="2" Content="비우기" Style="{StaticResource Btn.Subtle}"
+                            Margin="8,0,0,0" Click="OnClear"/>
+                    <Button Grid.Column="3" x:Name="AnalyzeButton" Content="명령 분석"
+                            Style="{StaticResource Btn.Primary}" MinWidth="116" Margin="10,0,0,0"
+                            Click="OnAnalyze"/>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource CM.Card}" Padding="0" MinHeight="230">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid Margin="16,13,16,11">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="DIAGNOSIS" Style="{StaticResource CM.Eyebrow}"
+                                   VerticalAlignment="Center"/>
+                        <Border Width="1" Height="12" Background="{StaticResource B.Line}"
+                                Margin="11,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="SummaryText" Style="{StaticResource T.Caption}"
+                                   Text="아직 분석하지 않았습니다"/>
+                    </StackPanel>
+                    <ProgressBar x:Name="BusyIndicator" HorizontalAlignment="Right"
+                                 Width="92" Height="3" IsIndeterminate="True"
+                                 Foreground="{StaticResource B.Accent}"
+                                 Visibility="Collapsed"/>
+                </Grid>
+
+                <Border Grid.Row="1" BorderBrush="{StaticResource B.Line}"
+                        BorderThickness="0,1,0,1">
+                    <Grid>
+                    <DataGrid x:Name="ResultsGrid" Style="{StaticResource CM.Grid}"
+                              AutoGenerateColumns="False" IsReadOnly="True"
+                              AutomationProperties.Name="명령 분석 결과">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="상태" Width="132">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource StatusCell}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="명령" Binding="{Binding Command}" Width="170"
+                                                FontFamily="{StaticResource F.Mono}" FontSize="11.5"/>
+                            <DataGridTextColumn Header="해석" Binding="{Binding Detail}" Width="*"/>
+                            <DataGridTemplateColumn Header="winget 패키지 후보" Width="260">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding PackageName}" FontSize="11.5"
+                                                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding PackageId}" Style="{StaticResource T.Mono}"
+                                                       FontSize="10" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <StackPanel x:Name="EmptyState" HorizontalAlignment="Center"
+                                VerticalAlignment="Center" IsHitTestVisible="False">
+                        <Border Width="42" Height="42" CornerRadius="21"
+                                Background="#171D24" BorderBrush="{StaticResource B.Line}"
+                                BorderThickness="1" HorizontalAlignment="Center">
+                            <TextBlock Text=">_" FontFamily="{StaticResource F.Mono}"
+                                       Foreground="{StaticResource B.TextFaint}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock x:Name="EmptyTitle" Text="분석 결과가 여기에 표시됩니다" Margin="0,12,0,0"
+                                   FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="EmptyDescription" Text="PowerShell 명령을 붙여넣고 ‘명령 분석’을 선택하세요"
+                                   Style="{StaticResource T.Caption}" Margin="0,5,0,0"/>
+                    </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Row="2" Margin="16,12,16,13">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Ellipse x:Name="StatusDot" Width="7" Height="7"
+                             Fill="{StaticResource B.TextFaint}" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" Margin="9,0,18,0">
+                        <TextBlock x:Name="StatusText" Text="분석 대기 중"
+                                   FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="SelectionText" Text="설치할 패키지를 포함한 결과 행을 선택하세요"
+                                   Style="{StaticResource T.Caption}" Margin="0,3,0,0"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" x:Name="InstallButton"
+                            Style="{StaticResource Btn.Primary}" MinWidth="174"
+                            VerticalAlignment="Center" Content="선택한 패키지 설치"
+                            IsEnabled="False" Click="OnInstall"/>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

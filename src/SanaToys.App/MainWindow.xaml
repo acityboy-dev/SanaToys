@@ -3,6 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:app="clr-namespace:US88Control.App"
         xmlns:usb="clr-namespace:SanaToys.UsbTree;assembly=SanaToys.UsbTree"
+        xmlns:medic="clr-namespace:SanaToys.CommandMedic;assembly=SanaToys.CommandMedic"
+        xmlns:capture="clr-namespace:SanaToys.WindowCapture;assembly=SanaToys.WindowCapture"
+        xmlns:cleaner="clr-namespace:SanaToys.ContextMenuCleaner;assembly=SanaToys.ContextMenuCleaner"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="SanaToys" Icon="/Assets/US88Control.ico"
         Width="1240" Height="800"
@@ -19,7 +22,7 @@
          CaptionHeight is 0 because the title bar below handles its own dragging. -->
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="6"
-                            GlassFrameThickness="0" CornerRadius="0"
+                            GlassFrameThickness="0" CornerRadius="12"
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
@@ -107,6 +110,16 @@
             </Setter>
         </Style>
 
+        <!-- Navigation bullets communicate state, never brand identity:
+             faint = idle/neutral, green = ready, amber = attention, red = error. -->
+        <Style x:Key="NavBullet" TargetType="Ellipse">
+            <Setter Property="Width" Value="7" />
+            <Setter Property="Height" Value="7" />
+            <Setter Property="Fill" Value="{StaticResource B.TextFaint}" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
         <Style x:Key="PageTitle" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource F.Display}" />
             <Setter Property="FontSize" Value="24" />
@@ -140,7 +153,7 @@
          hides them mid-sentence, and ToolTipService's timings inherit, so setting them
          once here covers every control in the window. -->
     <Border Background="{StaticResource B.Bg}" BorderBrush="{StaticResource B.Line}"
-            BorderThickness="1"
+            BorderThickness="1" CornerRadius="12"
             ToolTipService.InitialShowDelay="400"
             ToolTipService.ShowDuration="30000"
             ToolTipService.BetweenShowDelay="200">
@@ -153,7 +166,7 @@
             <!-- ================================================================
                  Title bar
                  ================================================================ -->
-            <Border Grid.Row="0" Height="42" Background="#12151A"
+            <Border Grid.Row="0" Height="42" Background="#12151A" CornerRadius="12,12,0,0"
                     BorderBrush="{StaticResource B.LineSoft}" BorderThickness="0,0,0,1"
                     MouseLeftButtonDown="OnTitleBarMouseDown">
                 <Grid>
@@ -294,12 +307,22 @@
             <TabControl x:Name="HubTabs" Grid.Row="1" Style="{StaticResource HubTabControl}"
                         ItemContainerStyle="{StaticResource HubTabItem}" SelectionChanged="OnHubTabChanged">
                 <TabItem Tag="General">
-                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="GeneralNavDot" Width="7" Height="7" Fill="{StaticResource B.Ok}" Margin="0,0,8,0"/><TextBlock Text="General"/></StackPanel></TabItem.Header>
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="GeneralNavDot" Style="{StaticResource NavBullet}" Fill="{StaticResource B.Ok}"/><TextBlock Text="General"/></StackPanel></TabItem.Header>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <Grid Margin="24,22" MaxWidth="980" HorizontalAlignment="Stretch">
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                             <StackPanel>
-                                <TextBlock Text="SanaToys" Style="{StaticResource PageTitle}" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Style="{StaticResource ToolIconFrame}">
+                                        <Viewbox Width="20" Height="20">
+                                            <Grid Width="24" Height="24">
+                                                <Path Style="{StaticResource ToolIconStroke}"
+                                                      Data="M5,3 H9 Q11,3 11,5 V9 Q11,11 9,11 H5 Q3,11 3,9 V5 Q3,3 5,3 Z M15,3 H19 Q21,3 21,5 V9 Q21,11 19,11 H15 Q13,11 13,9 V5 Q13,3 15,3 Z M5,13 H9 Q11,13 11,15 V19 Q11,21 9,21 H5 Q3,21 3,19 V15 Q3,13 5,13 Z M15,13 H19 Q21,13 21,15 V19 Q21,21 19,21 H15 Q13,21 13,19 V15 Q13,13 15,13 Z" />
+                                            </Grid>
+                                        </Viewbox>
+                                    </Border>
+                                    <TextBlock Text="SanaToys" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
+                                </StackPanel>
                                 <TextBlock Style="{StaticResource PageDescription}"
                                            Text="시작 및 트레이 동작을 설정합니다." />
                             </StackPanel>
@@ -318,14 +341,26 @@
                     </ScrollViewer>
                 </TabItem>
                 <TabItem Tag="US88 Control">
-                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="Us88NavDot" Width="7" Height="7" Fill="{StaticResource B.TextFaint}" Margin="0,0,8,0"/><TextBlock Text="US88 Control"/></StackPanel></TabItem.Header>
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="Us88NavDot" Style="{StaticResource NavBullet}"/><TextBlock Text="US88 Control"/></StackPanel></TabItem.Header>
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
                         <StackPanel Margin="24,22,24,0">
-                            <TextBlock Text="US88 Control" Style="{StaticResource PageTitle}" />
+                            <StackPanel Orientation="Horizontal">
+                                <Border Style="{StaticResource ToolIconFrame}">
+                                    <Viewbox Width="20" Height="20">
+                                        <Grid Width="24" Height="24">
+                                            <Path Style="{StaticResource ToolIconStroke}"
+                                                  Data="M5,3.5 H19 Q21,3.5 21,5.5 V15 Q21,17 19,17 H5 Q3,17 3,15 V5.5 Q3,3.5 5,3.5 Z M8.5,21 H15.5 M12,17 V21" />
+                                            <Path Style="{StaticResource ToolIconStroke}" Stroke="{StaticResource B.Ok}"
+                                                  Data="M7,10 Q9,7 11,10 T15,10 T18,8" />
+                                        </Grid>
+                                    </Viewbox>
+                                </Border>
+                                <TextBlock Text="US88 Control" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
+                            </StackPanel>
                             <TextBlock Style="{StaticResource PageDescription}"
                                        Text="Universal Screen 가상 스크린 중계기" />
                         </StackPanel>
@@ -893,12 +928,24 @@
                     </Grid>
                 </TabItem>
                 <TabItem Tag="DeepL Companion">
-                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="DeepLNavDot" Width="7" Height="7" Fill="{StaticResource B.TextFaint}" Margin="0,0,8,0"/><TextBlock Text="DeepL Companion"/></StackPanel></TabItem.Header>
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="DeepLNavDot" Style="{StaticResource NavBullet}"/><TextBlock Text="DeepL Companion"/></StackPanel></TabItem.Header>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <Grid Margin="24,22" MaxWidth="980" HorizontalAlignment="Stretch">
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                             <StackPanel>
-                                <TextBlock Text="DeepL Companion" Style="{StaticResource PageTitle}" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Style="{StaticResource ToolIconFrame}">
+                                        <Viewbox Width="20" Height="20">
+                                            <Grid Width="24" Height="24">
+                                                <Path Style="{StaticResource ToolIconStroke}"
+                                                      Data="M5.5,3 H14 Q16,3 16,5 V10 Q16,12 14,12 H9 L6,15 V12 H5.5 Q3.5,12 3.5,10 V5 Q3.5,3 5.5,3 Z" />
+                                                <Path Style="{StaticResource ToolIconStroke}" Stroke="#8CB0FF"
+                                                      Data="M13,15 H18 L20.5,18 V11.5 Q20.5,10 19,10 H18 M7,7 H12 M9.5,5 V9.5 M7.5,9.5 Q9.5,8 11.5,6" />
+                                            </Grid>
+                                        </Viewbox>
+                                    </Border>
+                                    <TextBlock Text="DeepL Companion" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
+                                </StackPanel>
                                 <TextBlock Style="{StaticResource PageDescription}" Text="원하는 텍스트를 선택하고, 즉시 번역." />
                             </StackPanel>
                             <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,20,0,0">
@@ -918,12 +965,24 @@
                     </ScrollViewer>
                 </TabItem>
                 <TabItem Tag="OpenRGB Knob">
-                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="OpenRgbNavDot" Width="7" Height="7" Fill="{StaticResource B.TextFaint}" Margin="0,0,8,0"/><TextBlock Text="OpenRGB Knob"/></StackPanel></TabItem.Header>
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="OpenRgbNavDot" Style="{StaticResource NavBullet}"/><TextBlock Text="OpenRGB Knob"/></StackPanel></TabItem.Header>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <Grid Margin="24,22" MaxWidth="980" HorizontalAlignment="Stretch">
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                             <StackPanel>
-                                <TextBlock Text="OpenRGB Knob" Style="{StaticResource PageTitle}" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Style="{StaticResource ToolIconFrame}">
+                                        <Viewbox Width="20" Height="20">
+                                            <Grid Width="24" Height="24">
+                                                <Path Style="{StaticResource ToolIconStroke}"
+                                                      Data="M12,3 A9,9 0 1 1 11.99,3 M12,8 A4,4 0 1 1 11.99,8 M12,8 V5" />
+                                                <Path Style="{StaticResource ToolIconStroke}" Stroke="#C895FF"
+                                                      Data="M5.6,5.7 L7.4,7.4 M18.4,5.7 L16.6,7.4 M3,12 H5.3 M18.7,12 H21" />
+                                            </Grid>
+                                        </Viewbox>
+                                    </Border>
+                                    <TextBlock Text="OpenRGB Knob" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
+                                </StackPanel>
                                 <TextBlock Style="{StaticResource PageDescription}" Text="키보드 볼륨 노브로 OpenRGB 밝기 조절" />
                             </StackPanel>
                             <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,20,0,0">
@@ -965,12 +1024,36 @@
                         </Grid>
                     </ScrollViewer>
                 </TabItem>
+                <TabItem Tag="Command Medic">
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse Style="{StaticResource NavBullet}"/><TextBlock Text="Command Medic"/></StackPanel></TabItem.Header>
+                    <medic:CommandMedicView />
+                </TabItem>
+                <TabItem Tag="Window Capture">
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse Style="{StaticResource NavBullet}"/><TextBlock Text="Window Capture"/></StackPanel></TabItem.Header>
+                    <capture:WindowCaptureView x:Name="WindowCapturePanel" />
+                </TabItem>
+                <TabItem Tag="Context Menu Cleaner">
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse Style="{StaticResource NavBullet}"/><TextBlock Text="Context Menu Cleaner"/></StackPanel></TabItem.Header>
+                    <cleaner:ContextMenuCleanerView />
+                </TabItem>
                 <TabItem Tag="USB Tree">
-                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="UsbTreeNavDot" Width="7" Height="7" Fill="{StaticResource B.TextFaint}" Margin="0,0,8,0"/><TextBlock Text="USB Tree"/></StackPanel></TabItem.Header>
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="UsbTreeNavDot" Style="{StaticResource NavBullet}"/><TextBlock Text="USB Tree"/></StackPanel></TabItem.Header>
                     <Grid Margin="16,14,16,16">
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                         <StackPanel Margin="8,8,8,0">
-                            <TextBlock Text="USB Tree" Style="{StaticResource PageTitle}" />
+                            <StackPanel Orientation="Horizontal">
+                                <Border Style="{StaticResource ToolIconFrame}">
+                                    <Viewbox Width="20" Height="20">
+                                        <Grid Width="24" Height="24">
+                                            <Path Style="{StaticResource ToolIconStroke}"
+                                                  Data="M12,3 A2,2 0 1 1 11.99,3 M6,17 A2,2 0 1 1 5.99,17 M18,17 A2,2 0 1 1 17.99,17 M12,7 V11 Q12,13 10,13 H6 V17 M12,13 H18 V17 M12,13 V19" />
+                                            <Path Style="{StaticResource ToolIconStroke}" Stroke="#63C6D9"
+                                                  Data="M12,19 A2,2 0 1 1 11.99,19" />
+                                        </Grid>
+                                    </Viewbox>
+                                </Border>
+                                <TextBlock Text="USB Tree" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
+                            </StackPanel>
                             <TextBlock Style="{StaticResource PageDescription}" Text="USB 컨트롤러부터 Interface와 Endpoint까지 실제 연결 구조를 탐색합니다." />
                         </StackPanel>
 
@@ -1001,7 +1084,7 @@
                                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                     <Border Padding="16,14,16,12" BorderBrush="{StaticResource B.Line}" BorderThickness="0,0,0,1">
                                         <Grid>
-                                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                             <TextBlock x:Name="UsbDetailTitle" Text="장치를 선택하세요" FontFamily="{StaticResource F.Display}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                             <TextBlock x:Name="UsbDetailSubtitle" Grid.Row="1" Margin="0,5,0,0" Style="{StaticResource T.Mono}" TextTrimming="CharacterEllipsis" />
                                             <WrapPanel Grid.Row="2" Margin="0,12,0,0">
@@ -1009,6 +1092,30 @@
                                                 <Button Content="Instance Path" Style="{StaticResource Btn.Subtle}" Margin="8,0,0,0" Click="OnCopyUsbInstance"/>
                                                 <Button Content="VID:PID" Style="{StaticResource Btn.Subtle}" Margin="8,0,0,0" Click="OnCopyUsbVidPid"/>
                                             </WrapPanel>
+                                            <Border x:Name="UsbPowerManagementPanel" Grid.Row="3" Margin="0,12,0,0"
+                                                    Padding="11,9" CornerRadius="7" Background="#121820"
+                                                    BorderBrush="{StaticResource B.Line}" BorderThickness="1"
+                                                    Visibility="Collapsed">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                    <Viewbox Width="18" Height="18" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                        <Path Width="24" Height="24" Style="{StaticResource ToolIconStroke}"
+                                                              Stroke="{StaticResource B.Ok}"
+                                                              Data="M13,2 L5.5,13 H11 L10,22 L18.5,10.5 H13.5 Z"/>
+                                                    </Viewbox>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="절전을 위해 컴퓨터가 이 장치를 끌 수 있음"
+                                                                   FontSize="11.5" FontWeight="SemiBold"/>
+                                                        <TextBlock x:Name="UsbPowerManagementStatus" Margin="0,3,12,0"
+                                                                   Style="{StaticResource T.Caption}"
+                                                                   Text="Windows 장치 전원 관리 설정"/>
+                                                    </StackPanel>
+                                                    <CheckBox x:Name="UsbAllowPowerOffBox" Grid.Column="2"
+                                                              Content="허용" VerticalAlignment="Center"
+                                                              Checked="OnUsbPowerSettingChanged"
+                                                              Unchecked="OnUsbPowerSettingChanged"/>
+                                                </Grid>
+                                            </Border>
                                         </Grid>
                                     </Border>
                                     <Grid Grid.Row="1">
@@ -1017,10 +1124,14 @@
                                             <ItemsControl x:Name="UsbPropertyList">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="{x:Type usb:UsbProperty}">
-                                                        <Grid Margin="0,0,0,8">
-                                                            <Grid.ColumnDefinitions><ColumnDefinition Width="132"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding Name}" Style="{StaticResource T.Label}" VerticalAlignment="Top" />
-                                                            <TextBlock Grid.Column="1" Text="{Binding Value}" FontFamily="{StaticResource F.Mono}" FontSize="10.5" TextWrapping="Wrap" Foreground="{StaticResource B.Text}" />
+                                                        <Grid Margin="0,0,0,10">
+                                                            <Grid.ColumnDefinitions><ColumnDefinition Width="124"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Name}" Style="{StaticResource T.Label}"
+                                                                       FontSize="11" VerticalAlignment="Top" />
+                                                            <TextBlock Grid.Column="1" Margin="16,0,2,0"
+                                                                       Text="{Binding Value}" FontSize="11.5"
+                                                                       LineHeight="17" TextWrapping="Wrap"
+                                                                       Foreground="{StaticResource B.Text}" />
                                                         </Grid>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>

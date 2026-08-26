@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Windows;
+using SanaToys.UsbTree;
 using Application = System.Windows.Application;
 using MessageBox = System.Windows.MessageBox;
 
@@ -23,11 +24,26 @@ public partial class App : Application
     /// </summary>
     public static bool ForceShow { get; private set; }
 
+    /// <summary>
+    /// Set by <c>--tray</c>: complete the first render off-screen, then hide to the
+    /// notification area regardless of the saved startup preference. Build/relaunch
+    /// workflows use this so the settings window never interrupts the desktop.
+    /// </summary>
+    public static bool ForceTray { get; private set; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (TryHandleUsbPowerCommand(e.Args)) return;
+
         ForceShow = e.Args.Any(a =>
             string.Equals(a, "--show", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(a, "/show", StringComparison.OrdinalIgnoreCase));
+        ForceTray = e.Args.Any(a =>
+            string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(a, "/tray", StringComparison.OrdinalIgnoreCase));
+
+        // An explicit tray request wins if both flags were supplied accidentally.
+        if (ForceTray) ForceShow = false;
 
         _single = new Mutex(initiallyOwned: true, "SanaToys.SingleInstance", out bool isNew);
         if (!isNew)
@@ -38,6 +54,33 @@ public partial class App : Application
             return;
         }
         base.OnStartup(e);
+    }
+
+    /// <summary>
+    /// Narrow elevated maintenance entry point used only after the user changes the
+    /// USB power checkbox. The device instance is base64 encoded, never interpreted as
+    /// shell input, and no main window or resident module is started in this mode.
+    /// </summary>
+    private bool TryHandleUsbPowerCommand(string[] args)
+    {
+        int index = Array.FindIndex(args, a =>
+            string.Equals(a, "--set-usb-power", StringComparison.OrdinalIgnoreCase));
+        if (index < 0) return false;
+
+        int exitCode = 2;
+        try
+        {
+            if (index + 2 >= args.Length) throw new ArgumentException("USB power arguments are missing.");
+            string instanceName = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(args[index + 1]));
+            bool enabled = args[index + 2] == "1";
+            PowerUpdateResult result = UsbPowerManagement.SetAsync(instanceName, enabled)
+                .GetAwaiter().GetResult();
+            exitCode = result.Success ? 0 : 3;
+        }
+        catch { exitCode = 2; }
+
+        Shutdown(exitCode);
+        return true;
     }
 
     protected override void OnExit(ExitEventArgs e)

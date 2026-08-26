@@ -32,6 +32,9 @@ public sealed class UsbNode
     public string Power { get; set; } = "";
     public string DeviceClass { get; set; } = "";
     public string ConnectionStatus { get; set; } = "";
+    public bool PowerManagementAvailable { get; set; }
+    public bool AllowComputerToTurnOff { get; set; }
+    public string PowerManagementInstanceName { get; set; } = "";
     public string RawDescriptors { get; set; } = "";
     public List<UsbProperty> Properties { get; } = [];
     public List<UsbNode> Children { get; } = [];
@@ -84,7 +87,9 @@ public static class UsbTreeFilter
             DriverKey=node.DriverKey, Driver=node.Driver, Manufacturer=node.Manufacturer, Product=node.Product,
             Serial=node.Serial, VendorId=node.VendorId, ProductId=node.ProductId, PortNumber=node.PortNumber,
             UsbVersion=node.UsbVersion, Speed=node.Speed, Power=node.Power, DeviceClass=node.DeviceClass,
-            ConnectionStatus=node.ConnectionStatus, RawDescriptors=node.RawDescriptors,
+            ConnectionStatus=node.ConnectionStatus, PowerManagementAvailable=node.PowerManagementAvailable,
+            AllowComputerToTurnOff=node.AllowComputerToTurnOff,
+            PowerManagementInstanceName=node.PowerManagementInstanceName, RawDescriptors=node.RawDescriptors,
         };
         copy.Properties.AddRange(node.Properties); copy.Children.AddRange(children); return copy;
     }

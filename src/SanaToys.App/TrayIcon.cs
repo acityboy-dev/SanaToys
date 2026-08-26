@@ -22,7 +22,12 @@ public sealed class TrayIcon : IDisposable
     private readonly WinForms.NotifyIcon _icon;
     private readonly WinForms.ToolStripMenuItem _toggleItem;
     private readonly WinForms.ToolStripMenuItem _deepLEnabledItem;
+    private readonly System.Windows.Threading.DispatcherTimer _notificationResetTimer;
     private Icon? _generatedIcon;
+    private string _pendingNotificationTitle = "";
+    private string _pendingNotificationMessage = "";
+    private WinForms.ToolTipIcon _pendingNotificationIcon;
+    private bool _disposed;
 
     public event Action? ShowRequested;
     public event Action? ToggleMirroringRequested;
@@ -66,6 +71,23 @@ public sealed class TrayIcon : IDisposable
             ContextMenuStrip = menu,
         };
         _icon.DoubleClick += (_, _) => ShowRequested?.Invoke();
+
+        // NotifyIcon queues a new balloon behind the currently visible one. For rapid
+        // window captures that makes the latest result appear only after the user
+        // dismisses the old notification. Briefly withdrawing and restoring the tray
+        // icon clears that shell-owned balloon session, then shows only the newest item.
+        _notificationResetTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(90),
+        };
+        _notificationResetTimer.Tick += (_, _) =>
+        {
+            _notificationResetTimer.Stop();
+            if (_disposed) return;
+            _icon.Visible = true;
+            _icon.ShowBalloonTip(3000, _pendingNotificationTitle,
+                _pendingNotificationMessage, _pendingNotificationIcon);
+        };
     }
 
     /// <summary>Tooltip text, kept short: Windows truncates beyond 63 characters.</summary>
@@ -79,10 +101,19 @@ public sealed class TrayIcon : IDisposable
         _toggleItem.Text = running ? "전송 중지" : "전송 시작";
 
     public void Notify(string title, string message) =>
-        _icon.ShowBalloonTip(3000, title, message, WinForms.ToolTipIcon.Info);
+        Notify(title, message, WinForms.ToolTipIcon.Info);
 
-    public void Notify(string title, string message, WinForms.ToolTipIcon icon) =>
-        _icon.ShowBalloonTip(3000, title, message, icon);
+    public void Notify(string title, string message, WinForms.ToolTipIcon icon)
+    {
+        if (_disposed) return;
+        _pendingNotificationTitle = title;
+        _pendingNotificationMessage = message;
+        _pendingNotificationIcon = icon;
+
+        _notificationResetTimer.Stop();
+        _icon.Visible = false;
+        _notificationResetTimer.Start();
+    }
 
     public void SetDeepLEnabled(bool enabled)
     {
@@ -126,6 +157,9 @@ public sealed class TrayIcon : IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
+        _notificationResetTimer.Stop();
         _icon.Visible = false;
         _icon.Dispose();
         _generatedIcon?.Dispose();

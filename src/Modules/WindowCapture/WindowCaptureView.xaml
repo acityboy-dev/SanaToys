@@ -1,0 +1,165 @@
+<UserControl x:Class="SanaToys.WindowCapture.WindowCaptureView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource B.Bg}">
+    <UserControl.Resources>
+        <Style x:Key="WC.PageTitle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource F.Display}"/>
+            <Setter Property="FontSize" Value="24"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="WC.Description" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource B.TextDim}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="WC.StepNumber" TargetType="Border">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Background" Value="#1B2942"/>
+            <Setter Property="BorderBrush" Value="#304A78"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Margin" Value="0,0,11,0"/>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid Margin="24,22" MaxWidth="980" HorizontalAlignment="Stretch">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Border Style="{StaticResource ToolIconFrame}">
+                        <Viewbox Width="20" Height="20">
+                            <Grid Width="24" Height="24">
+                                <Path Style="{StaticResource ToolIconStroke}"
+                                      Data="M5,3.5 H19 Q21,3.5 21,5.5 V15 Q21,17 19,17 H5 Q3,17 3,15 V5.5 Q3,3.5 5,3.5 Z M7,7 H17"/>
+                                <Path Style="{StaticResource ToolIconStroke}" Stroke="{StaticResource B.Ok}"
+                                      Data="M13,11 L21,14.5 L17.4,16 L19.5,20.5 L17.2,21.5 L15.2,17 L12,19 Z"/>
+                            </Grid>
+                        </Viewbox>
+                    </Border>
+                    <TextBlock Text="Window Capture" Style="{StaticResource WC.PageTitle}"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock Margin="0,9,0,0" Style="{StaticResource WC.Description}"
+                           Text="단축키를 누른 뒤 창을 클릭하면, 다른 화면을 포함하지 않고 해당 창만 클립보드에 복사합니다."/>
+            </StackPanel>
+
+            <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,20,0,0" Padding="0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Margin="18,16">
+                        <TextBlock Text="CAPTURE SHORTCUT" Style="{StaticResource T.Section}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Padding="12,8" CornerRadius="7" Background="#10151C"
+                                    BorderBrush="{StaticResource B.Line}" BorderThickness="1">
+                                <TextBlock Text="CTRL  +  SHIFT  +  F10"
+                                           FontFamily="{StaticResource F.Mono}" FontSize="12"
+                                           FontWeight="SemiBold" Foreground="{StaticResource B.AccentHi}"/>
+                            </Border>
+                            <CheckBox x:Name="HotkeyEnabledBox" Content="전역 단축키 사용"
+                                      IsChecked="True" Margin="18,0,0,0"
+                                      Checked="OnHotkeyEnabledChanged"
+                                      Unchecked="OnHotkeyEnabledChanged"/>
+                        </StackPanel>
+                        <TextBlock x:Name="RegistrationText" Margin="0,12,0,0"
+                                   Style="{StaticResource T.Caption}"
+                                   Text="전역 단축키를 준비하는 중입니다"/>
+                    </StackPanel>
+
+                    <Border Grid.Column="1" Width="1" Background="{StaticResource B.Line}"
+                            Margin="0,14"/>
+                    <StackPanel Grid.Column="1" Margin="24,16,18,16" VerticalAlignment="Center">
+                        <Button x:Name="SelectWindowButton" Content="캡처할 창 선택"
+                                Style="{StaticResource Btn.Primary}" MinWidth="148"
+                                Click="OnSelectWindow"/>
+                        <TextBlock Text="단축키 없이 바로 시작" Style="{StaticResource T.Caption}"
+                                   HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="2" Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="2*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="사용 방법" Style="{StaticResource T.Section}"/>
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource WC.StepNumber}">
+                                <TextBlock Text="1" Foreground="{StaticResource B.AccentHi}"
+                                           FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="선택 모드 시작" FontWeight="SemiBold"/>
+                                <TextBlock Text="Ctrl+Shift+F10을 누르거나 ‘캡처할 창 선택’을 선택합니다."
+                                           Style="{StaticResource T.Caption}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Grid>
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource WC.StepNumber}">
+                                <TextBlock Text="2" Foreground="{StaticResource B.AccentHi}"
+                                           FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="창 확인 후 클릭" FontWeight="SemiBold"/>
+                                <TextBlock Text="마우스를 움직이면 캡처될 창의 외곽선과 제목이 표시됩니다."
+                                           Style="{StaticResource T.Caption}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource WC.StepNumber}">
+                                <TextBlock Text="3" Foreground="{StaticResource B.AccentHi}"
+                                           FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="클립보드에서 사용" FontWeight="SemiBold"/>
+                                <TextBlock Text="클릭은 대상 창에 전달되지 않으며 이미지가 즉시 클립보드에 저장됩니다."
+                                           Style="{StaticResource T.Caption}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="상태" Style="{StaticResource T.Section}"/>
+                        <Border Padding="12,10" CornerRadius="7" Background="#11161D"
+                                BorderBrush="{StaticResource B.Line}" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Ellipse x:Name="StateDot" Width="8" Height="8"
+                                         Fill="{StaticResource B.TextFaint}" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                    <TextBlock x:Name="StateText" Text="대기 중" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="StateDetailText" Text="마지막 캡처 없음"
+                                               Style="{StaticResource T.Caption}" Margin="0,4,0,0"
+                                               TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <TextBlock Margin="0,14,0,0" Style="{StaticResource T.Caption}"
+                                   TextWrapping="Wrap" LineHeight="17"
+                                   Text="우클릭하거나 단축키를 다시 누르면 선택 모드가 취소됩니다. 보호된 콘텐츠를 사용하는 일부 창은 검은 화면으로 캡처될 수 있습니다."/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </ScrollViewer>
+</UserControl>
