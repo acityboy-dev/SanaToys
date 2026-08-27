@@ -88,8 +88,8 @@ public sealed class CharacterMemoryDatabase : IAsyncDisposable
                 var now = DateTimeOffset.UtcNow.ToString("O");
                 var affection = kind is InteractionKind.Click or InteractionKind.DoubleClick ? .04 : .01;
                 var trust = kind == InteractionKind.DragEnd ? .02 : .005;
-                var head = region is BodyRegion.Head or BodyRegion.Face or BodyRegion.Hair ? 1 : 0;
-                var face = region == BodyRegion.Face ? 1 : 0;
+                var head = region is BodyRegion.Head or BodyRegion.Face or BodyRegion.Cheek or BodyRegion.Hair ? 1 : 0;
+                var face = region is BodyRegion.Face or BodyRegion.Cheek ? 1 : 0;
                 var drag = kind == InteractionKind.DragEnd ? 1 : 0;
                 await using var command = connection.CreateCommand();
                 command.CommandText = """

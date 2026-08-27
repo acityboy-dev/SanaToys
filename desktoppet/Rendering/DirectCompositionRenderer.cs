@@ -2,6 +2,7 @@ using System.Numerics;
 using DesktopPet.Character;
 using DesktopPet.Configuration;
 using DesktopPet.Interaction;
+using DesktopPet.Diagnostics;
 using SharpGen.Runtime;
 using Vortice;
 using Vortice.DCommon;
@@ -229,14 +230,11 @@ public sealed class DirectCompositionRenderer : IDisposable
         var x = (local.X - PaddingX - offset.X) / ContentWidth;
         var y = (local.Y - PaddingY - offset.Y) / ContentHeight;
         if (x is < 0 or >= 1 || y is < 0 or >= 1) return BodyRegion.None;
-        if (bodyHitMap is not null)
-        {
-            var region = bodyHitMap.GetRegion((int)(x * bodyHitMap.Width), (int)(y * bodyHitMap.Height));
-            if (region is not BodyRegion.None) return region;
-        }
         var mask = texture.Mask;
         if (!mask.Hit((int)(x * mask.Width), (int)(y * mask.Height), config.Rendering.AlphaHitThreshold))
             return BodyRegion.None;
+        if (bodyHitMap is not null)
+            return bodyHitMap.GetRegion((int)(x * bodyHitMap.Width), (int)(y * bodyHitMap.Height));
         return BodyRegionClassifier.Classify(x, y);
     }
 
@@ -299,7 +297,11 @@ public sealed class DirectCompositionRenderer : IDisposable
             throw new FileNotFoundException("The required normal expression asset was not found.");
 
         var hitMapPath = Path.Combine(AppContext.BaseDirectory, "Assets", "HitMaps", "character_hit_map.png");
-        if (File.Exists(hitMapPath)) bodyHitMap = LoadBodyHitMap(hitMapPath);
+        if (File.Exists(hitMapPath))
+        {
+            bodyHitMap = LoadBodyHitMap(hitMapPath);
+            AppLog.Info($"Loaded authored body HitMap: {bodyHitMap.Width}x{bodyHitMap.Height}.");
+        }
     }
 
     private BodyHitMap LoadBodyHitMap(string path)

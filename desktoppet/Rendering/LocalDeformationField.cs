@@ -86,6 +86,8 @@ public static class LocalDeformationField
     {
         var factors = region switch
         {
+            BodyRegion.Cheek => new Vector2(.09f, .07f),
+            BodyRegion.Chest => new Vector2(.16f, .12f),
             BodyRegion.Head or BodyRegion.Face => new Vector2(.18f, .12f),
             BodyRegion.Hair => new Vector2(.24f, .20f),
             BodyRegion.Torso => new Vector2(.21f, .15f),

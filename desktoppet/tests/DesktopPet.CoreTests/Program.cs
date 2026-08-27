@@ -84,17 +84,34 @@ hitPixels[3] = 255;
 var hitMap = new BodyHitMap(2, 2, hitPixels);
 Check(hitMap.GetRegion(0, 0) == BodyRegion.Head, "red hit-map region");
 Check(hitMap.GetRegion(1, 1) == BodyRegion.None, "transparent hit-map region");
+var authoredPixels = new byte[4 * 4];
+authoredPixels[1] = 255; authoredPixels[3] = 255;
+authoredPixels[4] = 255; authoredPixels[7] = 255;
+authoredPixels[8] = 255; authoredPixels[9] = 255; authoredPixels[11] = 255;
+authoredPixels[12] = 128; authoredPixels[13] = 128; authoredPixels[14] = 128; authoredPixels[15] = 255;
+var authoredHitMap = new BodyHitMap(2, 2, authoredPixels);
+Check(authoredHitMap.GetRegion(0, 0) == BodyRegion.Cheek &&
+      authoredHitMap.GetRegion(1, 0) == BodyRegion.Chest &&
+      authoredHitMap.GetRegion(0, 1) == BodyRegion.Leg &&
+      authoredHitMap.GetRegion(1, 1) == BodyRegion.GenericCharacter,
+    "authored soft-body hit-map palette");
 Check(BodyRegionClassifier.Classify(.37f, .21f) == BodyRegion.Face, "procedural face fallback");
 Check(BodyRegionClassifier.Classify(.72f, .22f) == BodyRegion.Hair, "procedural hair fallback");
-Check(BodyRegionClassifier.Classify(.5f, .46f) == BodyRegion.Torso, "procedural torso fallback");
+Check(BodyRegionClassifier.Classify(.5f, .50f) == BodyRegion.Torso, "procedural torso fallback");
 Check(BodyRegionClassifier.Classify(.5f, .75f) == BodyRegion.Leg, "procedural leg fallback");
-Check(BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Leg) &&
-      BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Face) &&
+Check(BodyRegionClassifier.Classify(.283f, .286f) == BodyRegion.Cheek &&
+      BodyRegionClassifier.Classify(.455f, .392f) == BodyRegion.Chest,
+    "procedural cheek and chest fallback");
+Check(BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Cheek) &&
+      BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Chest) &&
+      BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Leg) &&
+      !BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Face) &&
+      !BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Arm) &&
       !BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Hair) &&
       !BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Torso) &&
       !BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Skirt) &&
       !BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Foot),
-    "local pull is limited to soft body regions");
+    "local pull is limited to authored cheeks, chest and legs");
 
 var state = new CharacterStateMachine();
 state.SetBaseState(CharacterBaseState.Thinking);
