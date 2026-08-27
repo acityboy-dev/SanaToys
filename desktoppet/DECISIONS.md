@@ -10,3 +10,4 @@
 - Microsoft.Data.Sqlite 9.0.19 provides the local WAL-backed character memory store. Profile text remains a small atomic JSON file so it is directly editable and easy to recover.
 - Expression bodies are not pixel-identical. Measured lower-body alpha-centroid offsets plus a short GPU crossfade remove the abrupt positional pop without reintroducing face crops or blink dependencies.
 - Logs and persistent window state live under LocalAppData so a self-contained release remains writable when installed under a protected directory.
+- Build and publish are both self-contained. Keeping the runtime model identical prevents a later framework-dependent build from combining its runtimeconfig with stale self-contained host files in `bin`.

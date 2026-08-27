@@ -49,8 +49,10 @@ XiaoZhi는 `https://api.tenclass.net/xiaozhi/ota/` 공식 bootstrap만 사용합
 ```powershell
 dotnet build DesktopPet.csproj -c Release --no-restore
 dotnet run --project tests\DesktopPet.CoreTests\DesktopPet.CoreTests.csproj -c Release --no-restore
-dotnet publish DesktopPet.csproj -c Release --no-restore -p:SelfContained=true -p:WindowsAppSDKSelfContained=true -p:PublishDir=release\win-x64\
+dotnet publish DesktopPet.csproj -c Release --no-restore -p:PublishDir=release\win-x64\
 ```
+
+프로젝트 자체가 `SelfContained=true`와 `WindowsAppSDKSelfContained=true`를 사용하므로 `bin\Release\...\DesktopPet.exe`와 publish 결과가 서로 다른 런타임 형태로 섞이지 않습니다.
 
 코어 테스트는 극단적인 fixed-step 드래그, 국소 변형/역변환, release settle, interaction, hit map, 상태 우선순위, PCM/Opus, 물리 출력 기본 차단, Character Profile JSON, SQLite 기억, context 전송 차단, 공식 OTA header/response/activation 202, XiaoZhi hello/파싱을 검사합니다.
 
