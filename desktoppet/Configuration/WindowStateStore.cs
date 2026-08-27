@@ -15,7 +15,7 @@ public sealed record WindowState(int X, int Y, float UserScale)
         {
             if (!File.Exists(StatePath)) return null;
             var state = JsonSerializer.Deserialize<WindowState>(File.ReadAllText(StatePath));
-            return state is { UserScale: >= .2f and <= 5f } ? state : null;
+            return state is { UserScale: >= .08f and <= 8f } ? state : null;
         }
         catch (Exception exception)
         {

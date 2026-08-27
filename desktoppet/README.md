@@ -8,10 +8,13 @@ Windows 10 2004 이상 x64용 GPU 가속 2D 데스크톱 펫입니다. 일반 XA
 
 조작:
 
-- 캐릭터를 왼쪽 버튼으로 잡아 드래그: 잡은 국소 부위의 탄성 stretch, release overshoot/bounce. 영향 반경 밖의 몸은 변형하지 않음
-- 짧게 클릭/더블클릭: 신체 영역에 따른 표정·반동
+- 캐릭터를 왼쪽 버튼으로 잡아 드래그: 창은 고정되고 잡은 국소 부위만 강한 장력으로 늘어난 뒤 recoil/bounce. 영향 반경 밖의 몸은 변형하지 않음
+- Shift+왼쪽 드래그: 펫 전체 위치 이동
+- 짧게 클릭: 신체 영역에 따른 표정·반동
+- 더블클릭: 무음 타이핑 채팅창 열기. 캐릭터 답변은 펫 옆 클릭 통과형 말풍선에도 표시됨
 - 우클릭: Character Persona와 공식 XiaoZhi 연결 상태를 편집하는 설정창 열기
-- 마우스 휠: 0.25배~5배 확대/축소. 렌더러를 새 물리 해상도로 만들고 Direct2D HighQualityCubic 보간을 사용함
+- 오른쪽 아래 모서리 호버 후 나타나는 청록색 핸들 드래그: 0.08배~8배 연속 확대/축소
+- 마우스 휠: 같은 범위에서 단계 확대/축소. 매 크기에 맞는 GPU 표면을 만들고 Direct2D HighQualityCubic 보간을 사용함
 - 창 닫기 요청: 280ms fade-out 후 자원 정리
 
 위치는 `%LOCALAPPDATA%\DesktopPet\window-state.json`, Character Profile은 `character-profile.json`, 관계·상호작용·대화 기억은 `character-memory.db`, 로그는 `Logs\desktop-pet.log`에 저장됩니다.
@@ -24,6 +27,8 @@ XiaoZhi는 `https://api.tenclass.net/xiaozhi/ota/` 공식 bootstrap만 사용합
 
 공식 소스 조사 결과 runtime Persona/Context 주입과 일반 text message 입력은 지원되지 않습니다. 따라서 `CharacterContextBuilder`는 로컬 context를 만들되 `IXiaoZhiPersonaBridge`가 `PersonaSyncSupported=false`로 전송을 차단합니다. 상세 지원 표는 `docs/XIAOZHI_OFFICIAL_CLOUD_CAPABILITIES.md`에 있습니다.
 
+타이핑 채팅은 `ITextConversationBackend`로 XiaoZhi 음성 세션과 분리했습니다. 현재 기본 backend는 소리·네트워크를 사용하지 않는 로컬 캐릭터 응답이며 Character Profile과 SQLite 대화 요약을 사용합니다. 향후 공식 text API나 사용자가 선택한 LLM backend를 추가해도 UI·말풍선·기억 계층은 그대로 유지됩니다.
+
 오디오 안전 기본값:
 
 ```json
@@ -34,13 +39,13 @@ XiaoZhi는 `https://api.tenclass.net/xiaozhi/ota/` 공식 bootstrap만 사용합
 }
 ```
 
-이 세 값 때문에 기본 실행과 자동 테스트는 마이크나 스피커를 열지 않습니다. 물리 스피커 출력은 `enablePlayback`과 `allowPhysicalOutputDevice`를 사용자가 모두 켠 경우에만 생성됩니다. 기본 `connectOnStartup=false`이므로 외부 네트워크도 자동 사용하지 않습니다. 공식 OTA provisioning이 완료되고 `enableCapture`를 사용자가 켠 경우에만 캐릭터 더블클릭으로 음성 입력을 시작/중지합니다.
+이 세 값 때문에 기본 실행과 자동 테스트는 마이크나 스피커를 열지 않습니다. 물리 스피커 출력은 `enablePlayback`과 `allowPhysicalOutputDevice`를 사용자가 모두 켠 경우에만 생성됩니다. 기본 `connectOnStartup=false`이므로 외부 네트워크도 자동 사용하지 않습니다. 더블클릭은 음성 입력이 아니라 타이핑 채팅을 엽니다.
 
 ## 에셋
 
 `Assets/Expressions`의 `normal`, `happy`, `shame`, `pout`, `cry`를 시작할 때 한 번 WIC로 읽어 GPU bitmap과 CPU alpha mask로 캐시합니다. 눈 깜빡임 에셋과 타이머는 사용하지 않습니다. 표정마다 약간 다른 전신 정렬은 하반신 alpha 중심 실측 오프셋과 140ms GPU crossfade로 완화합니다.
 
-드래그 변형은 전신 ScaleTransform이 아닙니다. 2D 격자에 잡은 좌표 중심의 감쇠 변형장을 적용하며, 신체 영역과 세로 위치에 따라 영향 반경을 달리합니다. `rendering.deformationColumns`, `deformationRows`, `localDeformationRadiusScale`로 품질과 범위를 조정할 수 있습니다.
+드래그 변형은 전신 ScaleTransform이 아닙니다. 18×28 GPU 격자에 잡은 좌표를 따라가는 포화 스프링 오프셋과 compact smoothstep 감쇠 변형장을 적용합니다. 허벅지·팔·얼굴 등 신체 영역마다 좁은 타원 반경을 사용하므로 경계는 고정되고 잡은 살 주변만 늘어납니다. `rendering.deformationColumns`, `deformationRows`, `localDeformationRadiusScale`로 품질과 범위를 조정할 수 있습니다.
 
 선택적인 `Assets/HitMaps/character_hit_map.png`가 있으면 색상별 신체 부위를 사용합니다. 없으면 현재 표정의 CPU alpha mask와 전신 좌표 fallback으로 얼굴·머리카락·팔·몸통·치마·다리·발을 나눠 국소 반경과 기억 카운터에 사용합니다.
 
@@ -54,7 +59,7 @@ dotnet publish DesktopPet.csproj -c Release --no-restore -p:PublishDir=release\w
 
 프로젝트 자체가 `SelfContained=true`와 `WindowsAppSDKSelfContained=true`를 사용하므로 `bin\Release\...\DesktopPet.exe`와 publish 결과가 서로 다른 런타임 형태로 섞이지 않습니다.
 
-코어 테스트는 극단적인 fixed-step 드래그, 국소 변형/역변환, release settle, interaction, hit map, 상태 우선순위, PCM/Opus, 물리 출력 기본 차단, Character Profile JSON, SQLite 기억, context 전송 차단, 공식 OTA header/response/activation 202, XiaoZhi hello/파싱을 검사합니다.
+코어 테스트는 극단적인 fixed-step 드래그, 국소 pull 포화/허벅지-상체 격리/역변환/release settle, typed-chat fallback, interaction, hit map, 상태 우선순위, PCM/Opus, 물리 출력 기본 차단, Character Profile JSON, SQLite 기억, context 전송 차단, 공식 OTA header/response/activation 202, XiaoZhi hello/파싱을 검사합니다.
 
 ## 구조
 
@@ -63,6 +68,7 @@ dotnet publish DesktopPet.csproj -c Release --no-restore -p:PublishDir=release\w
 - `Physics`: fixed 120Hz spring, inertia, squash/stretch, bounce
 - `Interaction`: 역변환 alpha/hit-map 판정과 포인터 이벤트
 - `Character`: Profile 저장, SQLite 관계·상호작용·대화 기억, context builder, 상태·표정
+- `Conversation`: 교체 가능한 타이핑 backend와 로컬 무음 응답
 - `Audio`: WASAPI opt-in 장치, PCM queue, Opus, RMS
 - `Services/XiaoZhi`: 공식 OTA/activation, persistent device identity, 공식 v1 raw-Opus WebSocket, reconnect, capability/persona bridge, MCP 확장점
 

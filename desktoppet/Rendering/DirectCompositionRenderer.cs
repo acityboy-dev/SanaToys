@@ -32,11 +32,13 @@ public sealed class DirectCompositionRenderer : IDisposable
     private readonly IDCompositionVisual visual;
     private readonly IDXGISwapChain1 swapChain;
     private readonly ID2D1Bitmap1 renderTarget;
+    private readonly ID2D1SolidColorBrush resizeHandleBrush;
     private readonly ExpressionManager expressions = new();
     private Matrix3x2 lastTransform = Matrix3x2.Identity;
     private LocalDeformationState lastLocalDeformation;
     private bool disposed;
     private BodyHitMap? bodyHitMap;
+    private bool resizeHandleVisible;
 
     public DirectCompositionRenderer(IntPtr hwnd, int contentWidth, int contentHeight, AppConfig config)
     {
@@ -65,6 +67,7 @@ public sealed class DirectCompositionRenderer : IDisposable
             SwapEffect.FlipSequential, Vortice.DXGI.AlphaMode.Premultiplied, SwapChainFlags.None);
         swapChain = factory.CreateSwapChainForComposition(d3dDevice, description, null!);
         renderTarget = CreateRenderTarget();
+        resizeHandleBrush = d2dContext.CreateSolidColorBrush(new Color4(.25f, .86f, 1f, .92f));
 
         compositionDevice = DCompositionCreateDevice<IDCompositionDevice>(dxgiDevice);
         compositionDevice.CreateTargetForHwnd(hwnd, true, out compositionTarget).CheckError();
@@ -83,6 +86,13 @@ public sealed class DirectCompositionRenderer : IDisposable
     public int PixelWidth { get; }
     public int PixelHeight { get; }
     public string CurrentExpression => expressions.CurrentId;
+    public bool IsResizeHandleZone(int x, int y)
+    {
+        var size = Math.Clamp(Math.Min(PixelWidth, PixelHeight) / 8, 24, 52);
+        return x >= PixelWidth - size && y >= PixelHeight - size;
+    }
+
+    public void SetResizeHandleVisible(bool visible) => resizeHandleVisible = visible;
 
     public void SetExpression(string id, double elapsedSeconds) => expressions.Set(id, elapsedSeconds);
 
@@ -99,6 +109,7 @@ public sealed class DirectCompositionRenderer : IDisposable
         var fieldOrigin = pivot - new Vector2(PaddingX, PaddingY);
         lastLocalDeformation = LocalDeformationField.Create(fieldOrigin, pose.DeformationAxis,
             pose.DeformationRegion, ContentWidth, ContentHeight, pose.Stretch, pose.PressSquash, pose.RotationRadians,
+            pose.LocalPullOffset,
             (float)config.Rendering.LocalDeformationRadiusScale)
             with { PivotPixels = pivot };
         var transition = expressions.TransitionProgress(pose.ElapsedSeconds);
@@ -106,6 +117,14 @@ public sealed class DirectCompositionRenderer : IDisposable
             DrawExpression(previous, pose.Opacity * (1 - transition), lastLocalDeformation);
         DrawExpression(expressions.Current, pose.Opacity * transition, lastLocalDeformation);
         d2dContext.Transform = Matrix3x2.Identity;
+        if (resizeHandleVisible)
+        {
+            var inset = 9f;
+            var end = new Vector2(PixelWidth - inset, PixelHeight - inset);
+            d2dContext.DrawLine(end - new Vector2(23, 0), end, resizeHandleBrush, 3);
+            d2dContext.DrawLine(end - new Vector2(0, 23), end, resizeHandleBrush, 3);
+            d2dContext.DrawLine(end - new Vector2(13, 0), end - new Vector2(0, 13), resizeHandleBrush, 2);
+        }
         d2dContext.EndDraw().CheckError();
         swapChain.Present(1, PresentFlags.None).CheckError();
     }
@@ -286,6 +305,7 @@ public sealed class DirectCompositionRenderer : IDisposable
         if (disposed) return;
         disposed = true;
         expressions.Dispose();
+        resizeHandleBrush.Dispose();
         renderTarget.Dispose();
         visual.SetContent(null!).CheckError();
         compositionTarget.SetRoot(null!).CheckError();

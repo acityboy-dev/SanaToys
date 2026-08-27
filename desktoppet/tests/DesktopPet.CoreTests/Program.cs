@@ -34,7 +34,7 @@ Check(physics.Velocity.Length() < 1f, "release velocity settles");
 Check(Math.Abs(physics.Stretch) < .002f, "release deformation settles");
 
 var localField = LocalDeformationField.Create(new Vector2(200, 200), Vector2.UnitX, BodyRegion.Head,
-    400, 600, .08f, 0, .04f);
+    400, 600, .08f, 0, .04f, Vector2.Zero);
 Check(Vector2.Distance(LocalDeformationField.Deform(localField.PivotPixels, localField), localField.PivotPixels) < .001f,
     "local deformation keeps grabbed pivot fixed");
 var nearSource = new Vector2(245, 210);
@@ -44,6 +44,22 @@ var farSource = new Vector2(390, 580);
 Check(LocalDeformationField.Deform(farSource, localField) == farSource, "local deformation leaves distant body unchanged");
 var inverseRecovered = LocalDeformationField.Inverse(nearDeformed, localField);
 Check(Vector2.Distance(inverseRecovered, nearSource) < .08f, "local deformation inverse supports hit testing");
+
+var pullPhysics = new LocalPullPhysics();
+pullPhysics.Begin(80);
+pullPhysics.SetPointerDelta(new Vector2(400, 0));
+for (var i = 0; i < 180; i++) pullPhysics.Step(1f / 120f);
+Check(pullPhysics.Offset.X is > 40 and < 59 && Math.Abs(pullPhysics.Offset.Y) < .01f,
+    "strong local pull saturates inside influence radius");
+var pulledField = LocalDeformationField.Create(new Vector2(200, 400), Vector2.UnitX, BodyRegion.Leg,
+    400, 600, 0, 0, 0, pullPhysics.Offset);
+Check(LocalDeformationField.Deform(pulledField.PivotPixels, pulledField).X > pulledField.PivotPixels.X + 40,
+    "grabbed thigh pixel follows local pull");
+Check(LocalDeformationField.Deform(new Vector2(200, 150), pulledField) == new Vector2(200, 150),
+    "local thigh pull leaves upper body unchanged");
+pullPhysics.End();
+for (var i = 0; i < 480; i++) pullPhysics.Step(1f / 120f);
+Check(pullPhysics.Offset.Length() < .1f, "local pull recoils and settles");
 
 var clickManager = new InteractionManager();
 var clickKinds = new List<InteractionKind>();
@@ -130,6 +146,10 @@ var profile = new CharacterProfile(" Test ", " Persona ", " Speech ", " Response
 Check(profile.Name == "Test" && profile.ResponseLength == 5, "character profile normalization");
 var context = new CharacterContextBuilder().Build(profile, CharacterMemorySnapshot.Empty, new CharacterRuntimeState("Idle", "normal"));
 Check(context.Text.Contains("Persona") && context.Text.Contains("관계 단계"), "local character context composition");
+var localConversation = new DesktopPet.Conversation.LocalCharacterConversationBackend();
+var localGreeting = await localConversation.ReplyAsync("안녕", profile, context, CancellationToken.None);
+Check(localGreeting.Contains(profile.Name) && localConversation.Name.Contains("로컬"),
+    "silent typed-chat fallback is explicitly local and persona-aware");
 IXiaoZhiPersonaBridge personaBridge = new UnsupportedOfficialXiaoZhiPersonaBridge();
 var personaSync = await personaBridge.SynchronizeAsync(profile, context, CancellationToken.None);
 Check(!personaBridge.PersonaSyncSupported && !personaBridge.ContextSyncSupported && !personaSync.Sent,

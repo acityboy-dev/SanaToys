@@ -27,10 +27,10 @@ public sealed record AppConfig(
     }
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
-    public static AppConfig Default { get; } = new(true, new(410, 615), new(4.2, .0018, .004, 1.25, .18, .47), new(60, 18), new(155, 24, 1, 2600, 180, .00008, .035), new("https://api.tenclass.net/xiaozhi/ota/", 1, true, false), new(false, false, false, "", "", 180));
+    public static AppConfig Default { get; } = new(true, new(410, 615, .08, 8), new(4.2, .0018, .004, 1.25, .18, .47), new(60, 18, 18, 28), new(155, 24, 1, 2600, 180, .00008, .035), new("https://api.tenclass.net/xiaozhi/ota/", 1, true, false), new(false, false, false, "", "", 180));
 }
 
-public sealed record WindowConfig(int Width, int Height);
+public sealed record WindowConfig(int Width, int Height, double MinScale = .08, double MaxScale = 8);
 public sealed record BreathingConfig(double CycleSeconds, double ScaleX, double ScaleY, double PositionY, double SecondaryStrength, double SecondaryRatio);
 public sealed record RenderingConfig(
     int TargetFps,

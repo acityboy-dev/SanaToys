@@ -24,11 +24,17 @@ public sealed class NativePetWindow : IDisposable
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private DirectCompositionRenderer? renderer;
     private DragPhysics? physics;
+    private readonly LocalPullPhysics localPull = new();
     private IntPtr hwnd;
     private long previousTicks;
     private float accumulator;
     private double elapsed;
     private bool pointerDown;
+    private PointerOperation pointerOperation;
+    private Vector2 pointerDownScreen;
+    private float resizeStartScale;
+    private int resizeStartWidth;
+    private int resizeStartHeight;
     private Vector2 grabOffset;
     private Vector2 deformationPivot = new(.5f, .72f);
     private BodyRegion deformationRegion = BodyRegion.GenericCharacter;
@@ -40,9 +46,11 @@ public sealed class NativePetWindow : IDisposable
     private readonly float automaticTestScale;
     private readonly bool automaticLocalDeformationTest;
     private readonly bool automaticSettingsTest;
+    private readonly bool automaticChatTest;
     private bool automaticTestScaleApplied;
     private bool automaticLocalDeformationApplied;
     private bool automaticSettingsOpened;
+    private bool automaticChatOpened;
     private bool trackingMouseLeave;
     private float userScale = 1f;
     private float dpiScale = 1f;
@@ -57,6 +65,7 @@ public sealed class NativePetWindow : IDisposable
     private readonly XiaoZhiAudioTransport xiaoZhiAudio;
     private readonly CancellationTokenSource windowLifetime = new();
     private readonly CharacterMemoryDatabase memory;
+    private readonly NativeSpeechBubbleWindow speechBubble = new();
 
     public NativePetWindow(CharacterMemoryDatabase memory)
     {
@@ -71,12 +80,17 @@ public sealed class NativePetWindow : IDisposable
             && closeMs >= 100 ? closeMs / 1000d : double.PositiveInfinity;
         automaticTestScale = float.TryParse(Environment.GetEnvironmentVariable("DESKTOP_PET_TEST_SCALE"),
             System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var testScale)
-            ? Math.Clamp(testScale, .25f, 5f) : 0;
+            ? Math.Clamp(testScale, (float)config.Window.MinScale, (float)config.Window.MaxScale) : 0;
         automaticLocalDeformationTest = Environment.GetEnvironmentVariable("DESKTOP_PET_TEST_LOCAL_DEFORM") == "1";
         automaticSettingsTest = Environment.GetEnvironmentVariable("DESKTOP_PET_TEST_OPEN_SETTINGS") == "1";
+        automaticChatTest = Environment.GetEnvironmentVariable("DESKTOP_PET_TEST_OPEN_CHAT") == "1";
     }
 
     public XiaoZhiSessionService XiaoZhiSession => xiaoZhiSession;
+    public void Say(string text)
+    {
+        if (!string.IsNullOrWhiteSpace(text)) speechBubble.Show(text.Trim());
+    }
 
     public void Show()
     {
@@ -141,7 +155,7 @@ public sealed class NativePetWindow : IDisposable
         renderer = new DirectCompositionRenderer(hwnd, contentWidth, contentHeight, config);
         physics = new DragPhysics(config.Physics, new Vector2(x, y));
         previousTicks = clock.ElapsedTicks;
-        renderer.Render(new RenderPose(0, Vector2.UnitX, deformationPivot, deformationRegion, 0, 0, 0, 0));
+        renderer.Render(new RenderPose(0, Vector2.UnitX, deformationPivot, deformationRegion, 0, 0, 0, Vector2.Zero, 0));
         NativeMethods.ShowWindow(hwnd, NativeMethods.SW_SHOWNOACTIVATE);
         NativeMethods.SetTimer(hwnd, RenderTimerId, (uint)Math.Max(8, 1000 / config.Rendering.TargetFps), IntPtr.Zero);
         xiaoZhiSession.Start();
@@ -182,6 +196,13 @@ public sealed class NativePetWindow : IDisposable
             if (Application.Current is App app) app.ShowSettings();
             DesktopPet.Diagnostics.AppLog.Info("Automated settings-window path activated.");
         }
+        if (!automaticChatOpened && automaticChatTest && elapsed >= .7)
+        {
+            automaticChatOpened = true;
+            if (Application.Current is App app) app.ShowChat();
+            Say("텍스트 채팅과 말풍선 표시 경로를 확인하고 있어.");
+            DesktopPet.Diagnostics.AppLog.Info("Automated silent chat and speech-bubble path activated.");
+        }
         if (!closing && elapsed >= automaticCloseAfterSeconds) RequestClose();
         DrainCharacterCommands();
         characterState.Update(elapsed);
@@ -190,6 +211,7 @@ public sealed class NativePetWindow : IDisposable
         while (accumulator >= FixedStep)
         {
             physics.Step(FixedStep);
+            localPull.Step(FixedStep);
             accumulator -= FixedStep;
         }
 
@@ -211,11 +233,12 @@ public sealed class NativePetWindow : IDisposable
         NativeMethods.SetWindowPos(hwnd, config.AlwaysOnTop ? NativeMethods.HWND_TOPMOST : NativeMethods.HWND_TOP,
             (int)MathF.Round(position.X), (int)MathF.Round(position.Y),
             0, 0, NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
+        speechBubble.Update((int)MathF.Round(position.X), (int)MathF.Round(position.Y), renderer.PixelWidth, renderer.PixelHeight);
         var renderStretch = automaticLocalDeformationTest ? .03f : physics.Stretch;
         var renderSquash = automaticLocalDeformationTest ? .008f : physics.PressSquash;
         var renderRotation = automaticLocalDeformationTest ? .025f : physics.RotationRadians;
         renderer.Render(new RenderPose(elapsed, physics.DeformationAxis, deformationPivot, deformationRegion, renderStretch,
-            renderSquash, renderRotation, opacity));
+            renderSquash, renderRotation, localPull.Offset, opacity));
     }
 
     private IntPtr HandleMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam)
@@ -235,7 +258,8 @@ public sealed class NativePetWindow : IDisposable
                     Y = NativeMethods.SignedHighWord(lParam)
                 };
                 NativeMethods.ScreenToClient(window, ref point);
-                return new IntPtr(renderer.HitTest(point.X, point.Y) ? NativeMethods.HTCLIENT : NativeMethods.HTTRANSPARENT);
+                return new IntPtr(renderer.IsResizeHandleZone(point.X, point.Y) || renderer.HitTest(point.X, point.Y)
+                    ? NativeMethods.HTCLIENT : NativeMethods.HTTRANSPARENT);
             }
 
             case NativeMethods.WM_LBUTTONDOWN:
@@ -291,8 +315,21 @@ public sealed class NativePetWindow : IDisposable
     {
         if (physics is null || !NativeMethods.GetCursorPos(out var point)) return;
         pointerDown = true;
-        var pointerDownScreen = new Vector2(point.X, point.Y);
+        pointerDownScreen = new Vector2(point.X, point.Y);
         grabOffset = pointerDownScreen - physics.Position;
+        if (renderer?.IsResizeHandleZone((int)grabOffset.X, (int)grabOffset.Y) == true)
+        {
+            pointerOperation = PointerOperation.Resize;
+            resizeStartScale = userScale;
+            resizeStartWidth = renderer.PixelWidth;
+            resizeStartHeight = renderer.PixelHeight;
+            renderer.SetResizeHandleVisible(true);
+            NativeMethods.SetCapture(hwnd);
+            return;
+        }
+        pointerOperation = NativeMethods.GetKeyState(NativeMethods.VK_SHIFT) < 0
+            ? PointerOperation.MoveWindow
+            : PointerOperation.LocalPull;
         if (renderer is not null)
             deformationPivot = new Vector2(grabOffset.X / renderer.PixelWidth, grabOffset.Y / renderer.PixelHeight);
         var local = pointerDownScreen - physics.Position;
@@ -307,6 +344,8 @@ public sealed class NativePetWindow : IDisposable
         if (physics is null || !NativeMethods.GetCursorPos(out var point)) return;
         var pointer = new Vector2(point.X, point.Y);
         var local = pointer - physics.Position;
+        var handleHover = renderer?.IsResizeHandleZone((int)local.X, (int)local.Y) == true;
+        renderer?.SetResizeHandleVisible(handleHover || pointerOperation == PointerOperation.Resize);
         if (!trackingMouseLeave)
         {
             trackingMouseLeave = true;
@@ -321,6 +360,21 @@ public sealed class NativePetWindow : IDisposable
             interactionManager.Enter(region, local, pointer, elapsed);
         }
         if (!pointerDown) return;
+        if (pointerOperation == PointerOperation.Resize)
+        {
+            var startDiagonal = MathF.Sqrt(resizeStartWidth * resizeStartWidth + resizeStartHeight * resizeStartHeight);
+            var current = pointer - physics.Position;
+            var currentDiagonal = MathF.Sqrt(MathF.Max(1, current.X * current.X + current.Y * current.Y));
+            var nextScale = Math.Clamp(resizeStartScale * currentDiagonal / startDiagonal,
+                (float)config.Window.MinScale, (float)config.Window.MaxScale);
+            if (MathF.Abs(nextScale - userScale) >= .003f)
+            {
+                userScale = nextScale;
+                RecreateRendererAtScale(physics.Position);
+                renderer?.SetResizeHandleVisible(true);
+            }
+            return;
+        }
         interactionManager.Move(local, pointer, elapsed, PointerButton.Left);
     }
 
@@ -328,6 +382,7 @@ public sealed class NativePetWindow : IDisposable
     {
         if (physics is null || !NativeMethods.GetCursorPos(out var point)) return;
         var pointer = new Vector2(point.X, point.Y);
+        renderer?.SetResizeHandleVisible(false);
         interactionManager.Leave(pointer - physics.Position, pointer, elapsed);
     }
 
@@ -336,11 +391,18 @@ public sealed class NativePetWindow : IDisposable
         if (!pointerDown) return;
         pointerDown = false;
         NativeMethods.ReleaseCapture();
+        if (pointerOperation == PointerOperation.Resize)
+        {
+            pointerOperation = PointerOperation.None;
+            renderer?.SetResizeHandleVisible(false);
+            return;
+        }
         if (NativeMethods.GetCursorPos(out var point) && physics is not null)
         {
             var screen = new Vector2(point.X, point.Y);
             interactionManager.End(screen - physics.Position, screen, elapsed, PointerButton.Left);
         }
+        pointerOperation = PointerOperation.None;
     }
 
     private void OnInteraction(InteractionEvent interaction)
@@ -351,18 +413,30 @@ public sealed class NativePetWindow : IDisposable
         switch (interaction.Kind)
         {
             case InteractionKind.DragStart:
-                physics.BeginDrag(interaction.ScreenPointerPosition - grabOffset);
+                if (pointerOperation == PointerOperation.MoveWindow)
+                    physics.BeginDrag(interaction.ScreenPointerPosition - grabOffset);
+                else
+                {
+                    var radius = renderer is null ? 96 : LocalDeformationField.RadiusFor(deformationRegion,
+                        deformationPivot.Y, renderer.ContentWidth, renderer.ContentHeight).Length() * .5f;
+                    localPull.Begin(radius);
+                    localPull.SetPointerDelta(interaction.ScreenPointerPosition - pointerDownScreen);
+                }
                 break;
             case InteractionKind.Drag:
-                physics.SetDragTarget(interaction.ScreenPointerPosition - grabOffset);
+                if (pointerOperation == PointerOperation.MoveWindow)
+                    physics.SetDragTarget(interaction.ScreenPointerPosition - grabOffset);
+                else
+                    localPull.SetPointerDelta(interaction.ScreenPointerPosition - pointerDownScreen);
                 break;
             case InteractionKind.DragEnd:
-                if (renderer is not null)
+                if (pointerOperation == PointerOperation.MoveWindow && renderer is not null)
                 {
                     var recovered = RecoverPosition(physics.Position, renderer.PixelWidth, renderer.PixelHeight);
                     physics.SettleAt(recovered);
                 }
-                physics.EndDrag();
+                if (pointerOperation == PointerOperation.MoveWindow) physics.EndDrag();
+                else localPull.End();
                 break;
             case InteractionKind.Click:
             case InteractionKind.DoubleClick:
@@ -379,8 +453,8 @@ public sealed class NativePetWindow : IDisposable
                     characterState.PlayReaction(value.ExpressionId, elapsed, value.DurationSeconds);
                     physics.ApplyReaction(value.VelocityImpulse, value.DeformationImpulse);
                 }
-                if (interaction.Kind == InteractionKind.DoubleClick && xiaoZhiSession.Connection.IsConfigured && config.Audio.EnableCapture)
-                    _ = ToggleVoiceListeningSafeAsync(windowLifetime.Token);
+                if (interaction.Kind == InteractionKind.DoubleClick && Application.Current is App app)
+                    app.ShowChat();
                 break;
         }
     }
@@ -422,14 +496,15 @@ public sealed class NativePetWindow : IDisposable
     private static IntPtr StaticWndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam)
         => active?.HandleMessage(hwnd, msg, wParam, lParam) ?? NativeMethods.DefWindowProc(hwnd, msg, wParam, lParam);
 
-    private int ScaledContentWidth => Math.Max(96, (int)MathF.Round(baseContentWidth * userScale * dpiScale));
-    private int ScaledContentHeight => Math.Max(144, (int)MathF.Round(baseContentHeight * userScale * dpiScale));
+    private int ScaledContentWidth => Math.Max(24, (int)MathF.Round(baseContentWidth * userScale * dpiScale));
+    private int ScaledContentHeight => Math.Max(36, (int)MathF.Round(baseContentHeight * userScale * dpiScale));
 
     private void ResizeForScale(int wheelDelta)
     {
         if (wheelDelta == 0) return;
         var steps = wheelDelta / 120f;
-        userScale = Math.Clamp(userScale * MathF.Pow(1.115f, steps), .25f, 5f);
+        userScale = Math.Clamp(userScale * MathF.Pow(1.115f, steps),
+            (float)config.Window.MinScale, (float)config.Window.MaxScale);
         RecreateRendererAtScale(null);
     }
 
@@ -459,7 +534,7 @@ public sealed class NativePetWindow : IDisposable
             newWidth, newHeight, NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
         renderer = new DirectCompositionRenderer(hwnd, contentWidth, contentHeight, config);
         physics.Teleport(newPosition);
-        renderer.Render(new RenderPose(elapsed, Vector2.UnitX, deformationPivot, deformationRegion, 0, 0, 0, opacity));
+        renderer.Render(new RenderPose(elapsed, Vector2.UnitX, deformationPivot, deformationRegion, 0, 0, 0, Vector2.Zero, opacity));
     }
 
     private static Vector2 RecoverPosition(Vector2 position, int width, int height)
@@ -502,6 +577,7 @@ public sealed class NativePetWindow : IDisposable
         }
         renderer?.Dispose();
         renderer = null;
+        speechBubble.Dispose();
         if (ReferenceEquals(active, this)) active = null;
         interactionManager.Interaction -= OnInteraction;
         windowLifetime.Cancel();
@@ -532,5 +608,13 @@ public sealed class NativePetWindow : IDisposable
         }
         windowLifetime.Dispose();
         DesktopPet.Diagnostics.AppLog.Info("Native pet resources disposed.");
+    }
+
+    private enum PointerOperation
+    {
+        None,
+        LocalPull,
+        MoveWindow,
+        Resize
     }
 }

@@ -1,6 +1,6 @@
 {
   "alwaysOnTop": true,
-  "window": { "width": 410, "height": 615 },
+  "window": { "width": 410, "height": 615, "minScale": 0.08, "maxScale": 8.0 },
   "breathing": {
     "cycleSeconds": 4.2,
     "scaleX": 0.0018,
@@ -12,8 +12,8 @@
   "rendering": {
     "targetFps": 60,
     "alphaHitThreshold": 18,
-    "deformationColumns": 12,
-    "deformationRows": 18,
+    "deformationColumns": 18,
+    "deformationRows": 28,
     "localDeformationRadiusScale": 1.0
   },
   "physics": {

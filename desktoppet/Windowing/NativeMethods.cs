@@ -34,6 +34,7 @@ internal static class NativeMethods
     internal static readonly IntPtr HWND_TOPMOST = new(-1);
     internal static readonly IntPtr HWND_TOP = IntPtr.Zero;
     internal const uint TME_LEAVE = 0x00000002;
+    internal const int VK_SHIFT = 0x10;
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct TRACKMOUSEEVENT
@@ -160,6 +161,9 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     internal static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    internal static extern short GetKeyState(int virtualKey);
 
     internal static int SignedLowWord(IntPtr value) => unchecked((short)((long)value & 0xffff));
     internal static int SignedHighWord(IntPtr value) => unchecked((short)(((long)value >> 16) & 0xffff));

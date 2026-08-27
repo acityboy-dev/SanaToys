@@ -11,4 +11,5 @@ public readonly record struct RenderPose(
     float Stretch,
     float PressSquash,
     float RotationRadians,
+    Vector2 LocalPullOffset,
     float Opacity);

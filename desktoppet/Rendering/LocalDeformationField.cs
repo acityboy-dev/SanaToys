@@ -9,10 +9,11 @@ public readonly record struct LocalDeformationState(
     Vector2 RadiusPixels,
     float Stretch,
     float PressSquash,
-    float RotationRadians)
+    float RotationRadians,
+    Vector2 PullOffsetPixels)
 {
     public bool IsActive => MathF.Abs(Stretch) > .00015f || MathF.Abs(PressSquash) > .00015f ||
-        MathF.Abs(RotationRadians) > .00015f;
+        MathF.Abs(RotationRadians) > .00015f || PullOffsetPixels.LengthSquared() > .0025f;
 }
 
 public static class LocalDeformationField
@@ -26,12 +27,13 @@ public static class LocalDeformationField
         float stretch,
         float pressSquash,
         float rotationRadians,
+        Vector2 pullOffsetPixels,
         float radiusScale = 1)
     {
         axis = axis.LengthSquared() < .25f ? Vector2.UnitX : Vector2.Normalize(axis);
         var normalizedY = contentHeight <= 0 ? .5f : pivotPixels.Y / contentHeight;
         var radius = RadiusFor(region, normalizedY, contentWidth, contentHeight) * Math.Clamp(radiusScale, .55f, 1.6f);
-        return new LocalDeformationState(pivotPixels, axis, radius, stretch, pressSquash, rotationRadians);
+        return new LocalDeformationState(pivotPixels, axis, radius, stretch, pressSquash, rotationRadians, pullOffsetPixels);
     }
 
     public static Vector2 Deform(Vector2 point, in LocalDeformationState state)
@@ -56,7 +58,8 @@ public static class LocalDeformationField
         var press = state.PressSquash * falloff;
         var deformed = state.PivotPixels
             + axis * (along * (1 + stretch - press * .72f))
-            + perpendicular * (across * (1 - stretch * .52f + press * .36f));
+            + perpendicular * (across * (1 - stretch * .52f + press * .36f))
+            + state.PullOffsetPixels * falloff;
 
         var localRotation = state.RotationRadians * falloff;
         if (MathF.Abs(localRotation) > .00001f)
@@ -83,15 +86,16 @@ public static class LocalDeformationField
     {
         var factors = region switch
         {
-            BodyRegion.Head or BodyRegion.Face => new Vector2(.27f, .18f),
-            BodyRegion.Hair => new Vector2(.34f, .27f),
-            BodyRegion.Torso or BodyRegion.Arm => new Vector2(.29f, .21f),
-            BodyRegion.Skirt => new Vector2(.30f, .18f),
-            BodyRegion.Leg => new Vector2(.19f, .23f),
-            BodyRegion.Foot => new Vector2(.17f, .14f),
-            _ when normalizedY < .43f => new Vector2(.28f, .19f),
-            _ when normalizedY < .72f => new Vector2(.29f, .22f),
-            _ => new Vector2(.20f, .23f)
+            BodyRegion.Head or BodyRegion.Face => new Vector2(.18f, .12f),
+            BodyRegion.Hair => new Vector2(.24f, .20f),
+            BodyRegion.Torso => new Vector2(.21f, .15f),
+            BodyRegion.Arm => new Vector2(.13f, .17f),
+            BodyRegion.Skirt => new Vector2(.19f, .13f),
+            BodyRegion.Leg => new Vector2(.12f, .17f),
+            BodyRegion.Foot => new Vector2(.12f, .09f),
+            _ when normalizedY < .43f => new Vector2(.18f, .13f),
+            _ when normalizedY < .72f => new Vector2(.20f, .15f),
+            _ => new Vector2(.13f, .17f)
         };
         return new Vector2(
             MathF.Max(28, contentWidth * factors.X),
