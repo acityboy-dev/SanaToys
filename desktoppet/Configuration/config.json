@@ -1,0 +1,42 @@
+{
+  "alwaysOnTop": true,
+  "window": { "width": 410, "height": 615 },
+  "breathing": {
+    "cycleSeconds": 4.2,
+    "scaleX": 0.0018,
+    "scaleY": 0.0040,
+    "positionY": 1.25,
+    "secondaryStrength": 0.18,
+    "secondaryRatio": 0.47
+  },
+  "rendering": {
+    "targetFps": 60,
+    "alphaHitThreshold": 18,
+    "deformationColumns": 12,
+    "deformationRows": 18,
+    "localDeformationRadiusScale": 1.0
+  },
+  "physics": {
+    "stiffness": 155.0,
+    "damping": 24.0,
+    "mass": 1.0,
+    "maxVelocity": 2600.0,
+    "maxOffset": 180.0,
+    "stretchStrength": 0.00008,
+    "maxStretch": 0.035
+  },
+  "xiaoZhi": {
+    "officialOtaEndpoint": "https://api.tenclass.net/xiaozhi/ota/",
+    "protocolVersion": 1,
+    "autoReconnect": true,
+    "connectOnStartup": false
+  },
+  "audio": {
+    "enableCapture": false,
+    "enablePlayback": false,
+    "allowPhysicalOutputDevice": false,
+    "captureDeviceId": "",
+    "playbackDeviceId": "",
+    "jitterBufferMilliseconds": 180
+  }
+}
