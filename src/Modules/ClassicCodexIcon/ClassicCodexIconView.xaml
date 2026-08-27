@@ -1,0 +1,104 @@
+<UserControl x:Class="SanaToys.ClassicCodexIcon.ClassicCodexIconView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource B.Bg}">
+    <UserControl.Resources>
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource F.Display}" />
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="PageDescription" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,8,0,0" />
+            <Setter Property="Foreground" Value="{StaticResource B.TextDim}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid Margin="24,22" MaxWidth="980" HorizontalAlignment="Stretch">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Border Style="{StaticResource ToolIconFrame}">
+                        <Viewbox Width="20" Height="20">
+                            <Grid Width="24" Height="24">
+                                <Path Style="{StaticResource ToolIconStroke}"
+                                      Data="M7,8 L10,12 L7,16 M13,16 H18 M12,3 C17,3 21,6.5 21,12 C21,17.5 17,21 12,21 C7,21 3,17.5 3,12 C3,6.5 7,3 12,3 Z" />
+                            </Grid>
+                        </Viewbox>
+                    </Border>
+                    <TextBlock Text="Classic Codex Icon" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource PageDescription}"
+                           Text="ChatGPT 앱을 클래식 Codex 아이콘과 구분하기 쉬운 트레이 이름으로 표시" />
+            </StackPanel>
+
+            <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,20,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="96" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="76" Height="76" CornerRadius="18" Background="#101722"
+                            BorderBrush="{StaticResource B.Line}" BorderThickness="1" Padding="8">
+                        <Image Source="/SanaToys.ClassicCodexIcon;component/Assets/ClassicCodex.png"
+                               Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="2,0,18,0">
+                        <TextBlock Text="클래식 아이콘과 트레이 이름 유지" Style="{StaticResource T.Section}" />
+                        <TextBlock Margin="0,5,0,0" Style="{StaticResource T.Caption}" TextWrapping="Wrap"
+                                   Text="ChatGPT는 Codex로, ChatGPT Classic은 ChatGPT로 트레이에 표시합니다. 앱이 아이콘이나 이름을 다시 만들면 자동으로 재적용하며 앱 파일과 디지털 서명은 수정하지 않습니다." />
+                    </StackPanel>
+                    <CheckBox x:Name="EnabledBox" Grid.Column="2" Content="사용"
+                              VerticalAlignment="Center" Checked="OnEnabledChanged" Unchecked="OnEnabledChanged" />
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="2" Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Card}" Margin="0,0,6,0">
+                    <StackPanel>
+                        <TextBlock Text="적용 상태" Style="{StaticResource T.Section}" />
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="{StaticResource B.TextFaint}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                <TextBlock x:Name="StatusText" Text="확인 중…" FontWeight="SemiBold" />
+                                <TextBlock x:Name="PidText" Margin="0,4,0,0" Style="{StaticResource T.Mono}" Text="PID —" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Border Background="#10151B" BorderBrush="{StaticResource B.Line}" BorderThickness="1" CornerRadius="7" Padding="10,8" Margin="0,0,4,0">
+                                <StackPanel><TextBlock Text="창 / 작업 표시줄" Style="{StaticResource T.Caption}"/><TextBlock x:Name="WindowCountText" Text="—" Margin="0,4,0,0" FontFamily="{StaticResource F.Mono}"/></StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Background="#10151B" BorderBrush="{StaticResource B.Line}" BorderThickness="1" CornerRadius="7" Padding="10,8" Margin="4,0,0,0">
+                                <StackPanel><TextBlock Text="트레이 아이콘 / 이름" Style="{StaticResource T.Caption}"/><TextBlock x:Name="TrayStatusText" Text="—" Margin="0,4,0,0" FontFamily="{StaticResource F.Mono}"/></StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="6,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="제어" Style="{StaticResource T.Section}" />
+                        <TextBlock Margin="0,7,0,0" Style="{StaticResource T.Caption}" TextWrapping="Wrap"
+                                   Text="적용은 즉시 반영됩니다. 작업 표시줄이 이전 아이콘을 캐시한 경우 ChatGPT 창을 다시 열면 갱신됩니다." />
+                        <WrapPanel Margin="0,15,0,0">
+                            <Button Content="지금 적용" MinWidth="96" Click="OnApplyNow" />
+                            <Button Content="원래 상태 복원" MinWidth="126" Margin="8,0,0,0" Style="{StaticResource Btn.Subtle}" Click="OnRestore" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

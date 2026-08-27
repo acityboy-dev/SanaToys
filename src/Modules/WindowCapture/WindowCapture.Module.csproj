@@ -8,6 +8,7 @@
     <RootNamespace>SanaToys.WindowCapture</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="System.Drawing.Common" Version="6.0.0" />
+    <Reference Include="$(NetCoreRoot)packs\Microsoft.WindowsDesktop.App.Ref\*\ref\net9.0\System.Drawing.Common.dll" />
+    <Reference Include="$(NetCoreRoot)packs\Microsoft.WindowsDesktop.App.Ref\*\ref\net9.0\System.Private.Windows.Core.dll" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>SanaToys.ClassicCodexIcon</AssemblyName>
+    <RootNamespace>SanaToys.ClassicCodexIcon</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\ClassicCodex.png" />
+    <Reference Include="$(NetCoreRoot)packs\Microsoft.WindowsDesktop.App.Ref\*\ref\net9.0\System.Drawing.Common.dll" />
+    <Reference Include="$(NetCoreRoot)packs\Microsoft.WindowsDesktop.App.Ref\*\ref\net9.0\System.Private.Windows.Core.dll" />
+  </ItemGroup>
+</Project>

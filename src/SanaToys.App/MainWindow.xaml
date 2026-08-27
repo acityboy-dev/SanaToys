@@ -6,6 +6,7 @@
         xmlns:medic="clr-namespace:SanaToys.CommandMedic;assembly=SanaToys.CommandMedic"
         xmlns:capture="clr-namespace:SanaToys.WindowCapture;assembly=SanaToys.WindowCapture"
         xmlns:cleaner="clr-namespace:SanaToys.ContextMenuCleaner;assembly=SanaToys.ContextMenuCleaner"
+        xmlns:classicCodex="clr-namespace:SanaToys.ClassicCodexIcon;assembly=SanaToys.ClassicCodexIcon"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="SanaToys" Icon="/Assets/US88Control.ico"
         Width="1240" Height="800"
@@ -138,10 +139,16 @@
                     <TextBlock Text="{Binding IconText}" FontFamily="{StaticResource F.Mono}" FontSize="8.5" Foreground="{StaticResource B.AccentHi}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource T.Caption}" FontFamily="{StaticResource F.Mono}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="UsbNodeTitle" Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="UsbNodeSubtitle" Text="{Binding Subtitle}" Style="{StaticResource T.Caption}" FontFamily="{StaticResource F.Mono}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
             </Grid>
+            <HierarchicalDataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type TreeViewItem}}}" Value="True">
+                    <Setter TargetName="UsbNodeTitle" Property="Foreground" Value="#F3F6FC" />
+                    <Setter TargetName="UsbNodeSubtitle" Property="Foreground" Value="#D8E4F7" />
+                </DataTrigger>
+            </HierarchicalDataTemplate.Triggers>
         </HierarchicalDataTemplate>
         <app:UpperCaseConverter x:Key="Upper" />
         <DataTemplate x:Key="UpperItem">
@@ -230,7 +237,7 @@
                                     <TextBlock Margin="0,12,0,0" TextWrapping="Wrap"
                                                Foreground="{StaticResource B.TextDim}"
                                                FontSize="11.5" LineHeight="17"
-                                               Text="US88 Control과 DeepL Companion을 한 곳에서 실행하고 설정합니다." />
+                                               Text="작은 도구들을 한곳에서 실행하고 관리하는 Windows 유틸리티 허브입니다." />
 
                                     <Border Margin="0,14,0,0" Height="1"
                                             Background="{StaticResource B.Line}" />
@@ -244,7 +251,7 @@
                                     </Grid>
 
                                     <TextBlock x:Name="SecretBlock" Margin="0,14,0,0"
-                                               Style="{StaticResource T.Mono}" FontSize="10.5"
+                                               Style="{StaticResource T.Mono}" FontSize="10.5" TextWrapping="Wrap"
                                                LineHeight="16" Visibility="Collapsed" />
                                 </StackPanel>
                             </Border>
@@ -324,7 +331,7 @@
                                     <TextBlock Text="SanaToys" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <TextBlock Style="{StaticResource PageDescription}"
-                                           Text="시작 및 트레이 동작을 설정합니다." />
+                                           Text="SanaToys의 공통 실행과 트레이 동작을 관리합니다." />
                             </StackPanel>
                             <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,20,0,0">
                                 <StackPanel>
@@ -1036,6 +1043,10 @@
                     <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse Style="{StaticResource NavBullet}"/><TextBlock Text="Context Menu Cleaner"/></StackPanel></TabItem.Header>
                     <cleaner:ContextMenuCleanerView />
                 </TabItem>
+                <TabItem Tag="Classic Codex Icon">
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="ClassicCodexIconNavDot" Style="{StaticResource NavBullet}" Fill="{StaticResource B.Ok}"/><TextBlock Text="Classic Codex Icon"/></StackPanel></TabItem.Header>
+                    <classicCodex:ClassicCodexIconView x:Name="ClassicCodexIconPanel" />
+                </TabItem>
                 <TabItem Tag="USB Tree">
                     <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="UsbTreeNavDot" Style="{StaticResource NavBullet}"/><TextBlock Text="USB Tree"/></StackPanel></TabItem.Header>
                     <Grid Margin="16,14,16,16">
@@ -1060,7 +1071,7 @@
                         <Border Grid.Row="1" Style="{StaticResource Card}" Margin="8,18,8,12" Padding="12,10">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBox x:Name="UsbSearchBox" MinWidth="220" MaxWidth="420" HorizontalAlignment="Stretch" ToolTip="이름, VID:PID, Serial, Instance Path, Driver 검색" TextChanged="OnUsbSearchChanged" />
+                                <TextBox x:Name="UsbSearchBox" MinWidth="220" Style="{StaticResource SearchField}" HorizontalAlignment="Stretch" ToolTip="이름, VID:PID, Serial, Instance Path, Driver 검색" TextChanged="OnUsbSearchChanged" />
                                 <TextBlock x:Name="UsbCountText" Grid.Column="1" Margin="14,0" Style="{StaticResource T.Mono}" VerticalAlignment="Center" Text="검색 전" />
                                 <Button x:Name="UsbRefreshButton" Grid.Column="2" Content="새로고침" MinWidth="90" Click="OnUsbRefresh" />
                             </Grid>

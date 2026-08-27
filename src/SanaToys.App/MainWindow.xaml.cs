@@ -51,6 +51,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        ClassicCodexIconPanel.StatusChanged += (_, status) =>
+        {
+            ClassicCodexIconNavDot.Fill = (MediaBrush)FindResource(status.Enabled ? "B.Ok" : "B.TextFaint");
+            ClassicCodexIconNavDot.ToolTip = status.Message;
+        };
         WindowCapturePanel.NotificationRequested += (title, message, isError) =>
             _tray.Notify(title, message, isError
                 ? System.Windows.Forms.ToolTipIcon.Error
@@ -1189,11 +1194,7 @@ _service = new MirrorService(_settings);
             : $"{up.Minutes}m {up.Seconds:00}s";
     }
 
-    /// <summary>
-    /// Seven clicks on the version reveals the protocol summary. Everything in it is in
-    /// docs/US88_PROTOCOL.md; it is here because a panel driven by a reverse-engineered
-    /// protocol may as well admit it somewhere.
-    /// </summary>
+    /// <summary>Seven clicks on the version reveals a compact SanaToys hub summary.</summary>
     private void OnVersionClick(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
@@ -1202,15 +1203,17 @@ _service = new MirrorService(_settings);
         if (SecretBlock.Visibility == Visibility.Visible) return;
         if (++_versionClicks < 7) return;
 
+        string[] tools = HubTabs.Items.OfType<TabItem>()
+            .Select(item => item.Tag as string)
+            .Where(tag => !string.IsNullOrWhiteSpace(tag) && tag != "General")
+            .Cast<string>()
+            .ToArray();
+        string toolLines = string.Join("\n", tools.Chunk(2)
+            .Select(row => string.Join(" · ", row)));
         SecretBlock.Text =
-            "device   1CBE:A088 · 480x1920\n" +
-            "header   512 B · DES-CBC/PKCS7\n" +
-            "key/iv   \"slv3tuzx\"\n" +
-            "magic    [2..4] 1A 6D · trailer A1 1A\n" +
-            "stamp    [4..8] LE u32 ms\n" +
-            "payload  BE u32\n" +
-            "opcodes  0A 0D 0E 0F 33 34 65 66 79 7A 7B\n" +
-            "0B / 96 은 알지만 보내지 않습니다.";
+            $"TOYBOX // {tools.Length} TOOLS LOADED\n" +
+            toolLines + "\n" +
+            $".NET {Environment.Version.Major} · {RuntimeInformation.ProcessArchitecture} · {Uptime()}";
         SecretBlock.Visibility = Visibility.Visible;
     }
 
@@ -1556,4 +1559,3 @@ _service = new MirrorService(_settings);
         }
     }
 }
-

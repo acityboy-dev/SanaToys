@@ -9,7 +9,7 @@ using Microsoft.Win32;
 
 namespace SanaToys.ContextMenuCleaner;
 
-public enum ContextMenuEntryKind { Command, ShellExtension }
+public enum ContextMenuEntryKind { Command, ShellExtension, PackagedCommand }
 
 public sealed class ContextMenuEntry : INotifyPropertyChanged
 {
@@ -22,7 +22,13 @@ public sealed class ContextMenuEntry : INotifyPropertyChanged
     public string Source { get; init; } = "";
     public bool IsMicrosoft { get; init; }
     public ContextMenuEntryKind Kind { get; init; }
-    public string KindLabel => Kind == ContextMenuEntryKind.ShellExtension ? "셸 확장" : "메뉴 명령";
+    public string KindLabel => Kind switch
+    {
+        ContextMenuEntryKind.ShellExtension => "셸 확장",
+        ContextMenuEntryKind.PackagedCommand => "앱 패키지 메뉴",
+        _ => "메뉴 명령"
+    };
+    public bool UsesGlobalClsidBlock => Kind != ContextMenuEntryKind.Command;
     public bool Enabled
     {
         get => _enabled;
@@ -36,7 +42,6 @@ public sealed class ContextMenuEntry : INotifyPropertyChanged
     void OnPropertyChanged([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
-
 public sealed record ContextMenuUpdateResult(bool Success, string Message);
 
 public static partial class ContextMenuCatalog
@@ -76,6 +81,25 @@ public static partial class ContextMenuCatalog
             ReadExtensions(localMachine, "시스템", target, label, blocked, extensions);
         }
         entries.AddRange(extensions.Values);
+        foreach (PackagedContextMenu packaged in PackagedContextMenuScanner.Scan(token))
+        {
+            string normalized = packaged.Clsid.ToUpperInvariant();
+            bool microsoft = packaged.Publisher.Contains("Microsoft", StringComparison.OrdinalIgnoreCase)
+                || packaged.PackageFullName.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase);
+            entries.Add(new ContextMenuEntry
+            {
+                Name = packaged.Name,
+                Publisher = packaged.Publisher,
+                AppliesTo = packaged.AppliesTo,
+                Detail = $"{packaged.PackageFullName} · {packaged.VerbIds} · {packaged.Clsid}",
+                RegistryLocation = "AppX package manifest",
+                Source = "AppX",
+                IsMicrosoft = microsoft,
+                Kind = ContextMenuEntryKind.PackagedCommand,
+                Enabled = !blocked.Contains(normalized),
+                Clsid = packaged.Clsid,
+            });
+        }
         return entries
             .OrderBy(e => e.IsMicrosoft)
             .ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -186,7 +210,7 @@ public static partial class ContextMenuCatalog
     {
         try
         {
-            if (entry.Kind == ContextMenuEntryKind.ShellExtension)
+            if (entry.UsesGlobalClsidBlock)
             {
                 using RegistryKey key = Registry.CurrentUser.CreateSubKey(BlockedPath, writable: true)
                     ?? throw new InvalidOperationException("셸 확장 차단 목록을 열 수 없습니다.");

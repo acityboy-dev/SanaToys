@@ -29,6 +29,7 @@
     <ProjectReference Include="..\Modules\CommandMedic\CommandMedic.Module.csproj" />
     <ProjectReference Include="..\Modules\WindowCapture\WindowCapture.Module.csproj" />
     <ProjectReference Include="..\Modules\ContextMenuCleaner\ContextMenuCleaner.Module.csproj" />
+    <ProjectReference Include="..\Modules\ClassicCodexIcon\ClassicCodexIcon.Module.csproj" />
   </ItemGroup>
 
   <ItemGroup>
