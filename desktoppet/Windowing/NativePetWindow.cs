@@ -185,9 +185,17 @@ public sealed class NativePetWindow : IDisposable
         if (!automaticLocalDeformationApplied && automaticLocalDeformationTest && elapsed >= .4)
         {
             automaticLocalDeformationApplied = true;
-            deformationPivot = new Vector2(.38f, .28f);
-            deformationRegion = BodyRegion.Head;
-            physics.ApplyReaction(new Vector2(0, -20), .12f);
+            deformationRegion = BodyRegion.Chest;
+            if (renderer is not null)
+            {
+                var pivotPixels = new Vector2(renderer.PaddingX + renderer.ContentWidth * .585f,
+                    renderer.PaddingY + renderer.ContentHeight * .40f);
+                deformationPivot = new Vector2(pivotPixels.X / renderer.PixelWidth, pivotPixels.Y / renderer.PixelHeight);
+                var radius = LocalDeformationField.RadiusFor(BodyRegion.Chest, .40f,
+                    renderer.ContentWidth, renderer.ContentHeight).Length() * .5f;
+                localPull.Begin(radius);
+                localPull.SetPointerDelta(new Vector2(renderer.ContentWidth * .38f, -renderer.ContentHeight * .055f));
+            }
             DesktopPet.Diagnostics.AppLog.Info("Automated local-deformation GPU path activated.");
         }
         if (!automaticSettingsOpened && automaticSettingsTest && elapsed >= .7)
@@ -206,7 +214,7 @@ public sealed class NativePetWindow : IDisposable
         if (!closing && elapsed >= automaticCloseAfterSeconds) RequestClose();
         DrainCharacterCommands();
         characterState.Update(elapsed);
-        renderer.SetExpression(characterState.CurrentExpression, elapsed);
+        renderer!.SetExpression(characterState.CurrentExpression, elapsed);
         accumulator = Math.Min(accumulator + (float)frameDt, .15f);
         while (accumulator >= FixedStep)
         {
@@ -234,10 +242,11 @@ public sealed class NativePetWindow : IDisposable
             (int)MathF.Round(position.X), (int)MathF.Round(position.Y),
             0, 0, NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
         speechBubble.Update((int)MathF.Round(position.X), (int)MathF.Round(position.Y), renderer.PixelWidth, renderer.PixelHeight);
-        var renderStretch = automaticLocalDeformationTest ? .03f : physics.Stretch;
-        var renderSquash = automaticLocalDeformationTest ? .008f : physics.PressSquash;
-        var renderRotation = automaticLocalDeformationTest ? .025f : physics.RotationRadians;
-        renderer.Render(new RenderPose(elapsed, physics.DeformationAxis, deformationPivot, deformationRegion, renderStretch,
+        var renderStretch = automaticLocalDeformationTest ? .018f : physics.Stretch;
+        var renderSquash = automaticLocalDeformationTest ? .004f : physics.PressSquash;
+        var renderRotation = automaticLocalDeformationTest ? .012f : physics.RotationRadians;
+        var renderAxis = localPull.Offset.LengthSquared() > .01f ? Vector2.Normalize(localPull.Offset) : physics.DeformationAxis;
+        renderer.Render(new RenderPose(elapsed, renderAxis, deformationPivot, deformationRegion, renderStretch,
             renderSquash, renderRotation, localPull.Offset, opacity));
     }
 

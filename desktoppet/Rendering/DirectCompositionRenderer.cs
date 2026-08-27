@@ -34,6 +34,9 @@ public sealed class DirectCompositionRenderer : IDisposable
     private readonly IDXGISwapChain1 swapChain;
     private readonly ID2D1Bitmap1 renderTarget;
     private readonly ID2D1SolidColorBrush resizeHandleBrush;
+    private readonly ID2D1GradientStopCollection deformationGradientStops;
+    private readonly ID2D1RadialGradientBrush deformationOpacityBrush;
+    private readonly ID2D1Layer deformationLayer;
     private readonly ExpressionManager expressions = new();
     private Matrix3x2 lastTransform = Matrix3x2.Identity;
     private LocalDeformationState lastLocalDeformation;
@@ -69,6 +72,17 @@ public sealed class DirectCompositionRenderer : IDisposable
         swapChain = factory.CreateSwapChainForComposition(d3dDevice, description, null!);
         renderTarget = CreateRenderTarget();
         resizeHandleBrush = d2dContext.CreateSolidColorBrush(new Color4(.25f, .86f, 1f, .92f));
+        deformationGradientStops = d2dContext.CreateGradientStopCollection(
+            [
+                new GradientStop(0, new Color4(1, 1, 1, 1)),
+                new GradientStop(.50f, new Color4(1, 1, 1, .96f)),
+                new GradientStop(.78f, new Color4(1, 1, 1, .42f)),
+                new GradientStop(1, new Color4(1, 1, 1, 0))
+            ], Gamma.StandardRgb, ExtendMode.Clamp);
+        deformationOpacityBrush = d2dContext.CreateRadialGradientBrush(
+            new RadialGradientBrushProperties(Vector2.Zero, Vector2.Zero, 1, 1),
+            new BrushProperties(1, Matrix3x2.Identity), deformationGradientStops);
+        deformationLayer = d2dContext.CreateLayer(null);
 
         compositionDevice = DCompositionCreateDevice<IDCompositionDevice>(dxgiDevice);
         compositionDevice.CreateTargetForHwnd(hwnd, true, out compositionTarget).CheckError();
@@ -142,16 +156,11 @@ public sealed class DirectCompositionRenderer : IDisposable
             return;
         }
 
-        // Keep one continuous image below the warped cells. Independent affine
-        // quads cannot represent a genuinely curved fourth corner; without this
-        // guard image their sub-pixel coverage gaps become a visible white grid.
-        // At full opacity Copy composition lets warped transparent pixels erase
-        // the guard while untouched raster gaps retain the exact source pixel.
+        // A continuous source remains below one feathered, transformed patch.
+        // No independent cells are used: this avoids cracks and fourth-corner
+        // discontinuities even under a strong pull.
         DrawUndeformed(bitmap, opacity, offset);
-        var useCopyComposition = opacity >= .999f;
-        if (useCopyComposition) d2dContext.PrimitiveBlend = PrimitiveBlend.Copy;
-        DrawDeformedGrid(texture, opacity, offset, deformation);
-        if (useCopyComposition) d2dContext.PrimitiveBlend = PrimitiveBlend.SourceOver;
+        DrawFeatheredPatch(texture, opacity, offset, deformation);
     }
 
     private void DrawUndeformed(ID2D1Bitmap1 bitmap, float opacity, Vector2 offset)
@@ -163,56 +172,47 @@ public sealed class DirectCompositionRenderer : IDisposable
         d2dContext.DrawBitmap(bitmap, destination, opacity, Vortice.Direct2D1.InterpolationMode.HighQualityCubic, source, null);
     }
 
-    private void DrawDeformedGrid(ExpressionTexture texture, float opacity, Vector2 offset,
+    private void DrawFeatheredPatch(ExpressionTexture texture, float opacity, Vector2 offset,
         in LocalDeformationState deformation)
     {
-        var columns = Math.Clamp(config.Rendering.DeformationColumns, 6, 24);
-        var rows = Math.Clamp(config.Rendering.DeformationRows, 8, 32);
         var bitmap = texture.Bitmap;
-        for (var row = 0; row < rows; row++)
-        {
-            var sourceTop = bitmap.PixelSize.Height * row / (float)rows;
-            var sourceBottom = bitmap.PixelSize.Height * (row + 1) / (float)rows;
-            var destinationTop = PaddingY + offset.Y + ContentHeight * row / (float)rows;
-            var destinationBottom = PaddingY + offset.Y + ContentHeight * (row + 1) / (float)rows;
-            for (var column = 0; column < columns; column++)
-            {
-                var sourceLeft = bitmap.PixelSize.Width * column / (float)columns;
-                var sourceRight = bitmap.PixelSize.Width * (column + 1) / (float)columns;
-                var destinationLeft = PaddingX + offset.X + ContentWidth * column / (float)columns;
-                var destinationRight = PaddingX + offset.X + ContentWidth * (column + 1) / (float)columns;
-                var topLeft = new Vector2(destinationLeft, destinationTop);
-                var topRight = new Vector2(destinationRight, destinationTop);
-                var bottomLeft = new Vector2(destinationLeft, destinationBottom);
-                var localTransform = CreateAffine(
-                    topLeft, topRight, bottomLeft,
-                    LocalDeformationField.Deform(topLeft, deformation),
-                    LocalDeformationField.Deform(topRight, deformation),
-                    LocalDeformationField.Deform(bottomLeft, deformation));
-                d2dContext.Transform = localTransform * lastTransform;
-                d2dContext.DrawBitmap(bitmap,
-                    new RawRectF(destinationLeft, destinationTop, destinationRight, destinationBottom), opacity,
-                    Vortice.Direct2D1.InterpolationMode.HighQualityCubic,
-                    new RawRectF(sourceLeft, sourceTop, sourceRight, sourceBottom), null);
-            }
-        }
-    }
+        var axis = deformation.Axis.LengthSquared() < .25f ? Vector2.UnitX : Vector2.Normalize(deformation.Axis);
+        var axisAngle = MathF.Atan2(axis.Y, axis.X);
+        var pull = deformation.PullOffsetPixels;
+        var normalizedPull = Math.Clamp(pull.Length() / MathF.Max(24, deformation.RadiusPixels.Length() * .5f), 0, 1);
+        var alongScale = 1 + deformation.Stretch + normalizedPull * .26f - deformation.PressSquash * .55f;
+        var acrossScale = 1 - deformation.Stretch * .42f - normalizedPull * .045f + deformation.PressSquash * .22f;
+        var anchoredPivot = deformation.PivotPixels - axis * deformation.RadiusPixels.X * .72f;
+        var visualTranslation = pull * .10f;
+        var patchTransform = Matrix3x2.CreateTranslation(-anchoredPivot)
+            * Matrix3x2.CreateRotation(-axisAngle)
+            * Matrix3x2.CreateScale(alongScale, acrossScale)
+            * Matrix3x2.CreateRotation(axisAngle + deformation.RotationRadians)
+            * Matrix3x2.CreateTranslation(anchoredPivot + visualTranslation);
 
-    private static Matrix3x2 CreateAffine(Vector2 sourceTopLeft, Vector2 sourceTopRight, Vector2 sourceBottomLeft,
-        Vector2 targetTopLeft, Vector2 targetTopRight, Vector2 targetBottomLeft)
-    {
-        var width = MathF.Max(.001f, sourceTopRight.X - sourceTopLeft.X);
-        var height = MathF.Max(.001f, sourceBottomLeft.Y - sourceTopLeft.Y);
-        var matrix = new Matrix3x2(
-            (targetTopRight.X - targetTopLeft.X) / width,
-            (targetTopRight.Y - targetTopLeft.Y) / width,
-            (targetBottomLeft.X - targetTopLeft.X) / height,
-            (targetBottomLeft.Y - targetTopLeft.Y) / height,
-            0,
-            0);
-        matrix.M31 = targetTopLeft.X - sourceTopLeft.X * matrix.M11 - sourceTopLeft.Y * matrix.M21;
-        matrix.M32 = targetTopLeft.Y - sourceTopLeft.X * matrix.M12 - sourceTopLeft.Y * matrix.M22;
-        return matrix;
+        var maskCenter = Vector2.Transform(deformation.PivotPixels + visualTranslation, lastTransform);
+        deformationOpacityBrush.Center = maskCenter;
+        deformationOpacityBrush.GradientOriginOffset = Vector2.Zero;
+        deformationOpacityBrush.RadiusX = deformation.RadiusPixels.X * 1.12f;
+        deformationOpacityBrush.RadiusY = deformation.RadiusPixels.Y * 1.12f;
+        var layerParameters = new LayerParameters1
+        {
+            ContentBounds = new RawRectF(0, 0, PixelWidth, PixelHeight),
+            GeometricMask = null,
+            MaskAntialiasMode = AntialiasMode.PerPrimitive,
+            MaskTransform = Matrix3x2.Identity,
+            Opacity = 1,
+            OpacityBrush = deformationOpacityBrush,
+            LayerOptions = LayerOptions1.None
+        };
+        d2dContext.Transform = Matrix3x2.Identity;
+        d2dContext.PushLayer(ref layerParameters, deformationLayer);
+        d2dContext.Transform = patchTransform * lastTransform;
+        var destination = new RawRectF(PaddingX + offset.X, PaddingY + offset.Y,
+            PaddingX + ContentWidth + offset.X, PaddingY + ContentHeight + offset.Y);
+        var source = new RawRectF(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height);
+        d2dContext.DrawBitmap(bitmap, destination, opacity, Vortice.Direct2D1.InterpolationMode.HighQualityCubic, source, null);
+        d2dContext.PopLayer();
     }
 
     public bool HitTest(int clientX, int clientY)
@@ -321,6 +321,9 @@ public sealed class DirectCompositionRenderer : IDisposable
         if (disposed) return;
         disposed = true;
         expressions.Dispose();
+        deformationLayer.Dispose();
+        deformationOpacityBrush.Dispose();
+        deformationGradientStops.Dispose();
         resizeHandleBrush.Dispose();
         renderTarget.Dispose();
         visual.SetContent(null!).CheckError();

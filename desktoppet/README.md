@@ -46,7 +46,7 @@ XiaoZhi는 `https://api.tenclass.net/xiaozhi/ota/` 공식 bootstrap만 사용합
 
 `Assets/Expressions`의 `normal`, `happy`, `shame`, `pout`, `cry`를 시작할 때 한 번 WIC로 읽어 GPU bitmap과 CPU alpha mask로 캐시합니다. 눈 깜빡임 에셋과 타이머는 사용하지 않습니다. 표정마다 약간 다른 전신 정렬은 하반신 alpha 중심 실측 오프셋과 140ms GPU crossfade로 완화합니다.
 
-드래그 변형은 전신 ScaleTransform이 아닙니다. 18×28 GPU 격자에 잡은 좌표를 따라가는 포화 스프링 오프셋과 compact smoothstep 감쇠 변형장을 적용합니다. `Assets/HitMaps/character_hit_map.png`에서 초록은 볼, 파랑은 가슴, 청록은 다리, 회색은 rigid 영역입니다. 볼은 눈과 입을 제외한 작은 패치만 허용하고 팔은 전부 제외했습니다. 허용 영역마다 좁은 타원 반경을 사용하므로 경계는 고정되고 잡은 살 주변만 늘어납니다. `tools/GenerateHitMap.ps1`로 동일한 1024×1536 HitMap을 재생성할 수 있습니다.
+드래그 변형은 전신 ScaleTransform이나 분할 격자가 아닙니다. 연속된 원본 위에 방사형 알파로 페더링한 단일 GPU 패치를 변환하므로 강하게 당겨도 타일 균열이 생기지 않습니다. `Assets/HitMaps/character_hit_map.png`에서 초록은 볼, 파랑은 가슴, 청록은 다리, 회색은 rigid 영역입니다. 볼은 눈과 입을 제외한 작은 패치만 허용하고 팔은 전부 제외했습니다. 허용 영역마다 좁은 타원 반경을 사용하므로 경계는 고정되고 잡은 살 주변만 늘어납니다. `tools/GenerateHitMap.ps1`로 동일한 1024×1536 HitMap을 재생성할 수 있습니다.
 
 `Assets/HitMaps/character_hit_map.png`는 현재 캐릭터 알파 실루엣과 동일한 1024×1536 해상도입니다. HitMap이 없을 때만 보수적인 좌표 fallback을 사용하며, 그 경우에도 볼·가슴·다리 외에는 국소 변형을 허용하지 않습니다.
 
