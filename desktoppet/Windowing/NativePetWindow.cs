@@ -327,14 +327,15 @@ public sealed class NativePetWindow : IDisposable
             NativeMethods.SetCapture(hwnd);
             return;
         }
-        pointerOperation = NativeMethods.GetKeyState(NativeMethods.VK_SHIFT) < 0
-            ? PointerOperation.MoveWindow
-            : PointerOperation.LocalPull;
         if (renderer is not null)
             deformationPivot = new Vector2(grabOffset.X / renderer.PixelWidth, grabOffset.Y / renderer.PixelHeight);
         var local = pointerDownScreen - physics.Position;
         var region = renderer?.HitTestRegion((int)local.X, (int)local.Y) ?? BodyRegion.GenericCharacter;
         deformationRegion = region;
+        pointerOperation = NativeMethods.GetKeyState(NativeMethods.VK_SHIFT) < 0 ||
+            !BodyRegionCapabilities.SupportsLocalPull(region)
+            ? PointerOperation.MoveWindow
+            : PointerOperation.LocalPull;
         interactionManager.Begin(region, local, pointerDownScreen, elapsed, PointerButton.Left);
         NativeMethods.SetCapture(hwnd);
     }

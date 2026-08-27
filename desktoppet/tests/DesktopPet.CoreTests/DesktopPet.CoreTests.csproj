@@ -19,6 +19,7 @@
     <Compile Include="..\..\Rendering\LocalDeformationField.cs" Link="Rendering\LocalDeformationField.cs" />
     <Compile Include="..\..\Interaction\BodyRegion.cs" Link="Interaction\BodyRegion.cs" />
     <Compile Include="..\..\Interaction\BodyRegionClassifier.cs" Link="Interaction\BodyRegionClassifier.cs" />
+    <Compile Include="..\..\Interaction\BodyRegionCapabilities.cs" Link="Interaction\BodyRegionCapabilities.cs" />
     <Compile Include="..\..\Interaction\BodyHitMap.cs" Link="Interaction\BodyHitMap.cs" />
     <Compile Include="..\..\Interaction\InteractionEvent.cs" Link="Interaction\InteractionEvent.cs" />
     <Compile Include="..\..\Interaction\InteractionManager.cs" Link="Interaction\InteractionManager.cs" />

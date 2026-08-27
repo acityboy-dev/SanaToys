@@ -137,15 +137,29 @@ public sealed class DirectCompositionRenderer : IDisposable
             texture.AlignmentOffsetSourcePixels.Y / bitmap.PixelSize.Height * ContentHeight);
         if (!deformation.IsActive)
         {
-            d2dContext.Transform = lastTransform;
-            var destination = new RawRectF(PaddingX + offset.X, PaddingY + offset.Y,
-                PaddingX + ContentWidth + offset.X, PaddingY + ContentHeight + offset.Y);
-            var source = new RawRectF(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height);
-            d2dContext.DrawBitmap(bitmap, destination, opacity, Vortice.Direct2D1.InterpolationMode.HighQualityCubic, source, null);
+            DrawUndeformed(bitmap, opacity, offset);
             return;
         }
 
+        // Keep one continuous image below the warped cells. Independent affine
+        // quads cannot represent a genuinely curved fourth corner; without this
+        // guard image their sub-pixel coverage gaps become a visible white grid.
+        // At full opacity Copy composition lets warped transparent pixels erase
+        // the guard while untouched raster gaps retain the exact source pixel.
+        DrawUndeformed(bitmap, opacity, offset);
+        var useCopyComposition = opacity >= .999f;
+        if (useCopyComposition) d2dContext.PrimitiveBlend = PrimitiveBlend.Copy;
         DrawDeformedGrid(texture, opacity, offset, deformation);
+        if (useCopyComposition) d2dContext.PrimitiveBlend = PrimitiveBlend.SourceOver;
+    }
+
+    private void DrawUndeformed(ID2D1Bitmap1 bitmap, float opacity, Vector2 offset)
+    {
+        d2dContext.Transform = lastTransform;
+        var destination = new RawRectF(PaddingX + offset.X, PaddingY + offset.Y,
+            PaddingX + ContentWidth + offset.X, PaddingY + ContentHeight + offset.Y);
+        var source = new RawRectF(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height);
+        d2dContext.DrawBitmap(bitmap, destination, opacity, Vortice.Direct2D1.InterpolationMode.HighQualityCubic, source, null);
     }
 
     private void DrawDeformedGrid(ExpressionTexture texture, float opacity, Vector2 offset,

@@ -88,6 +88,13 @@ Check(BodyRegionClassifier.Classify(.37f, .21f) == BodyRegion.Face, "procedural 
 Check(BodyRegionClassifier.Classify(.72f, .22f) == BodyRegion.Hair, "procedural hair fallback");
 Check(BodyRegionClassifier.Classify(.5f, .46f) == BodyRegion.Torso, "procedural torso fallback");
 Check(BodyRegionClassifier.Classify(.5f, .75f) == BodyRegion.Leg, "procedural leg fallback");
+Check(BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Leg) &&
+      BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Face) &&
+      !BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Hair) &&
+      !BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Torso) &&
+      !BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Skirt) &&
+      !BodyRegionCapabilities.SupportsLocalPull(BodyRegion.Foot),
+    "local pull is limited to soft body regions");
 
 var state = new CharacterStateMachine();
 state.SetBaseState(CharacterBaseState.Thinking);

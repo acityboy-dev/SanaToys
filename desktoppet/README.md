@@ -8,8 +8,9 @@ Windows 10 2004 이상 x64용 GPU 가속 2D 데스크톱 펫입니다. 일반 XA
 
 조작:
 
-- 캐릭터를 왼쪽 버튼으로 잡아 드래그: 창은 고정되고 잡은 국소 부위만 강한 장력으로 늘어난 뒤 recoil/bounce. 영향 반경 밖의 몸은 변형하지 않음
-- Shift+왼쪽 드래그: 펫 전체 위치 이동
+- 얼굴·팔·허벅지/다리를 왼쪽 버튼으로 잡아 드래그: 창은 고정되고 잡은 살 주변만 강한 장력으로 늘어난 뒤 recoil/bounce
+- 머리카락·액세서리·상의·치마·신발 드래그: 재질을 늘리지 않고 펫 전체 위치 이동
+- Shift+왼쪽 드래그: 어느 부위에서든 강제로 펫 전체 위치 이동
 - 짧게 클릭: 신체 영역에 따른 표정·반동
 - 더블클릭: 무음 타이핑 채팅창 열기. 캐릭터 답변은 펫 옆 클릭 통과형 말풍선에도 표시됨
 - 우클릭: Character Persona와 공식 XiaoZhi 연결 상태를 편집하는 설정창 열기
@@ -45,7 +46,7 @@ XiaoZhi는 `https://api.tenclass.net/xiaozhi/ota/` 공식 bootstrap만 사용합
 
 `Assets/Expressions`의 `normal`, `happy`, `shame`, `pout`, `cry`를 시작할 때 한 번 WIC로 읽어 GPU bitmap과 CPU alpha mask로 캐시합니다. 눈 깜빡임 에셋과 타이머는 사용하지 않습니다. 표정마다 약간 다른 전신 정렬은 하반신 alpha 중심 실측 오프셋과 140ms GPU crossfade로 완화합니다.
 
-드래그 변형은 전신 ScaleTransform이 아닙니다. 18×28 GPU 격자에 잡은 좌표를 따라가는 포화 스프링 오프셋과 compact smoothstep 감쇠 변형장을 적용합니다. 허벅지·팔·얼굴 등 신체 영역마다 좁은 타원 반경을 사용하므로 경계는 고정되고 잡은 살 주변만 늘어납니다. `rendering.deformationColumns`, `deformationRows`, `localDeformationRadiusScale`로 품질과 범위를 조정할 수 있습니다.
+드래그 변형은 전신 ScaleTransform이 아닙니다. 18×28 GPU 격자에 잡은 좌표를 따라가는 포화 스프링 오프셋과 compact smoothstep 감쇠 변형장을 적용합니다. 얼굴·팔·허벅지/다리만 soft-body whitelist에 포함되며 머리카락·옷·액세서리·신발은 늘어나지 않습니다. 허용 영역마다 좁은 타원 반경을 사용하므로 경계는 고정되고 잡은 살 주변만 늘어납니다. `rendering.deformationColumns`, `deformationRows`, `localDeformationRadiusScale`로 품질과 범위를 조정할 수 있습니다.
 
 선택적인 `Assets/HitMaps/character_hit_map.png`가 있으면 색상별 신체 부위를 사용합니다. 없으면 현재 표정의 CPU alpha mask와 전신 좌표 fallback으로 얼굴·머리카락·팔·몸통·치마·다리·발을 나눠 국소 반경과 기억 카운터에 사용합니다.
 
