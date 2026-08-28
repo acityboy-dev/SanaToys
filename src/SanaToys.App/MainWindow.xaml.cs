@@ -6,7 +6,6 @@ using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using Microsoft.Win32;
 using DeepLCompanion;
 using SanaToys.OpenRgbKnob;
 using SanaToys.UsbTree;
@@ -23,9 +22,6 @@ namespace US88Control.App;
 
 public partial class MainWindow : Window
 {
-    private const string StartupRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string StartupValueName = "SanaToys";
-
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly MirrorService _service;
     private readonly DispatcherTimer _previewTimer;
@@ -1529,8 +1525,7 @@ _service = new MirrorService(_settings);
 
     private static bool IsWindowsStartupEnabled()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(StartupRegistryKey);
-        return key?.GetValue(StartupValueName) is not null;
+        return WindowsStartupManager.IsEnabled();
     }
 
     private void OnWindowsStartupChanged(object sender, RoutedEventArgs e)
@@ -1538,24 +1533,18 @@ _service = new MirrorService(_settings);
         if (_loading) return;
         try
         {
-            using var key = Registry.CurrentUser.CreateSubKey(StartupRegistryKey, writable: true);
-            if (key is null) return;
-            if (WindowsStartupBox.IsChecked == true)
-            {
-                var exe = Environment.ProcessPath;
-                if (string.IsNullOrEmpty(exe)) return;
-                key.SetValue(StartupValueName, $"\"{exe}\"");
-                Log("Windows 시작 항목을 추가했습니다 (HKCU Run).");
-            }
-            else
-            {
-                key.DeleteValue(StartupValueName, throwOnMissingValue: false);
-                Log("Windows 시작 항목을 제거했습니다.");
-            }
+            bool enabled = WindowsStartupBox.IsChecked == true;
+            WindowsStartupManager.SetEnabled(enabled);
+            Log(enabled
+                ? "Windows 시작 예약 작업을 관리자 권한으로 등록했습니다."
+                : "Windows 시작 예약 작업을 제거했습니다.");
         }
         catch (Exception ex)
         {
             Log($"시작 항목 변경 실패: {ex.Message}");
+            _loading = true;
+            WindowsStartupBox.IsChecked = WindowsStartupManager.IsEnabled();
+            _loading = false;
         }
     }
 }

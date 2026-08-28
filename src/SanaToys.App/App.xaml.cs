@@ -35,6 +35,12 @@ public partial class App : Application
     {
         if (TryHandleUsbPowerCommand(e.Args)) return;
 
+        if (WindowsStartupManager.TryHandOffUnelevatedLaunch())
+        {
+            Shutdown();
+            return;
+        }
+
         ForceShow = e.Args.Any(a =>
             string.Equals(a, "--show", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(a, "/show", StringComparison.OrdinalIgnoreCase));
