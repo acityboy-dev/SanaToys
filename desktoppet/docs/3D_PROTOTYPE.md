@@ -1,5 +1,9 @@
 # 3D Prototype Status
 
+> Status: **REJECTED FOR PRODUCTION**. The generated asset is retained only as
+> an experiment and proportion blockout. It must not become the desktop pet's
+> shipping character model.
+
 This experiment preserves the current 2D desktop pet and builds a separate,
 reproducible 3D blockout from the supplied turnaround.
 
@@ -23,6 +27,15 @@ reproducible 3D blockout from the supplied turnaround.
   boundaries. It is not a production UV texture.
 - The generated face has no production-ready mouth interior, eyelids, eye
   spheres, or facial blendshapes.
+- The hair is fused into broad geometry instead of authored strands/cards, and
+  the silhouette does not hold up under close inspection.
+- The side and back views expose planar-projection seams and inconsistent
+  garment/skin details. Re-tuning UV thresholds cannot solve that structural
+  problem.
+
+The prototype therefore fails the face, hair, topology, texture-continuity, and
+close-up quality gates even though its armature and animation are technically
+valid.
 
 ## Production recommendation
 
