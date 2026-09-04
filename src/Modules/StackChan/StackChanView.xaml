@@ -1,0 +1,54 @@
+<UserControl x:Class="SanaToys.StackChan.StackChanView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="#101519" Foreground="#EDF5F4" FontFamily="Malgun Gothic" FontSize="13">
+ <UserControl.Resources>
+  <Style TargetType="Button"><Setter Property="Background" Value="#2B3B40"/><Setter Property="Foreground" Value="#EDF5F4"/><Setter Property="Padding" Value="16,10"/><Setter Property="Margin" Value="0,0,8,0"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.78"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.35"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+  <Style TargetType="TextBox"><Setter Property="Background" Value="#10191E"/><Setter Property="Foreground" Value="#EDF5F4"/><Setter Property="BorderBrush" Value="#3A5057"/><Setter Property="Padding" Value="10,8"/><Setter Property="CaretBrush" Value="#71E6C8"/></Style>
+  <Style TargetType="Slider"><Setter Property="Margin" Value="0,10,0,12"/><Setter Property="IsSnapToTickEnabled" Value="True"/><Setter Property="TickFrequency" Value="1"/></Style>
+  <Style x:Key="Card" TargetType="Border"><Setter Property="Background" Value="#1A242A"/><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="22"/><Setter Property="Margin" Value="0,0,0,16"/></Style>
+  <Style x:Key="Title" TargetType="TextBlock"><Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,16"/></Style>
+ </UserControl.Resources>
+ <Grid Margin="28">
+  <Grid.RowDefinitions><RowDefinition Height="70"/><RowDefinition Height="*"/><RowDefinition Height="110"/></Grid.RowDefinitions>
+  <Grid><StackPanel><TextBlock Text="StackChan Desktop" FontSize="28" FontWeight="Bold"/><TextBlock Text="작은 친구를 위한 데스크톱 컨트롤러" Foreground="#9CAFB4" Margin="0,5,0,0"/></StackPanel><Border Background="#243A37" CornerRadius="14" Padding="14,8" HorizontalAlignment="Right" VerticalAlignment="Top"><TextBlock x:Name="Status" Text="연결 안 됨" Foreground="#84E3CD"/></Border></Grid>
+  <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="320"/><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <StackPanel>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Title}" Text="01   기기 연결"/>
+     <TextBlock Text="StackChan에서 DANCE 앱을 열고&#10;아래에서 기기를 찾아 연결하세요." Foreground="#A9BABF" LineHeight="22" Margin="0,0,0,16"/>
+     <Button x:Name="ScanButton" Content="Bluetooth 기기 검색" Click="ScanClick" Background="#73E3C7" Foreground="#102820" Margin="0,0,0,12"/>
+     <ListBox x:Name="Devices" Height="90" Background="#10191E" Foreground="#EAF4F2" BorderThickness="0" Padding="5" DisplayMemberPath="Name" SelectionChanged="DeviceSelected"/>
+     <TextBlock x:Name="ScanHint" Text="검색 대기 중" Foreground="#91A8AF" Margin="0,9,0,12" TextWrapping="Wrap"/>
+     <StackPanel Orientation="Horizontal"><Button x:Name="ConnectButton" Content="연결" Click="ConnectClick" IsEnabled="False"/><Button x:Name="DisconnectButton" Content="연결 해제" Click="DisconnectClick" IsEnabled="False"/></StackPanel>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <Viewbox Height="140"><Canvas Width="270" Height="140"><Rectangle Width="230" Height="132" Canvas.Left="20" RadiusX="30" RadiusY="30" Fill="#0D1418" Stroke="#425A60" StrokeThickness="2"/><Ellipse x:Name="EyeL" Width="19" Height="24" Canvas.Left="73" Canvas.Top="44" Fill="#80ECD2"/><Ellipse x:Name="EyeR" Width="19" Height="24" Canvas.Left="178" Canvas.Top="44" Fill="#80ECD2"/><Rectangle x:Name="Mouth" Width="49" Height="7" RadiusX="4" RadiusY="4" Canvas.Left="110" Canvas.Top="90" Fill="#80ECD2"/></Canvas></Viewbox>
+     <TextBlock x:Name="PreviewCaption" Text="표정 미리보기 · 기본" HorizontalAlignment="Center" Margin="0,12,0,0" Foreground="#A9BABF"/>
+     <TextBlock Text="선택한 표정의 참고 그림입니다.&#10;기기 화면을 실시간으로 읽지는 않습니다." TextAlignment="Center" Foreground="#789198" FontSize="11" Margin="0,8,0,0"/>
+    </StackPanel></Border>
+   </StackPanel>
+   <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto"><StackPanel>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Title}" Text="02   머리 움직임"/>
+     <Grid><TextBlock Text="좌우 회전"/><TextBlock Text="{Binding ElementName=Yaw,Path=Value,StringFormat={}{0:0}°}" HorizontalAlignment="Right" Foreground="#73E3C7"/></Grid>
+     <Slider x:Name="Yaw" Minimum="-120" Maximum="120" Value="0" AutomationProperties.Name="좌우 회전 각도"/>
+     <Grid><TextBlock Text="상하 각도"/><TextBlock Text="{Binding ElementName=Pitch,Path=Value,StringFormat={}{0:0}°}" HorizontalAlignment="Right" Foreground="#73E3C7"/></Grid>
+     <Slider x:Name="Pitch" Minimum="5" Maximum="85" Value="45" AutomationProperties.Name="상하 각도"/>
+     <Grid><TextBlock Text="움직임 속도"/><TextBlock Text="{Binding ElementName=Speed,Path=Value,StringFormat={}{0:0}}" HorizontalAlignment="Right" Foreground="#73E3C7"/></Grid>
+     <Slider x:Name="Speed" Minimum="100" Maximum="800" Value="300" TickFrequency="50" AutomationProperties.Name="움직임 속도"/>
+     <StackPanel Orientation="Horizontal"><Button x:Name="MoveButton" Content="각도 적용" Click="MoveClick" IsEnabled="False"/><Button x:Name="CenterButton" Content="중앙으로" Click="CenterClick" IsEnabled="False"/></StackPanel>
+     <TextBlock Text="적용 버튼을 눌러야 움직입니다. 상하 범위 5–85°" FontSize="11" Foreground="#91A8AF" Margin="0,12,0,0"/>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Title}" Text="03   표정"/>
+     <WrapPanel x:Name="FaceButtons" Margin="0,0,0,12"/>
+     <Button x:Name="FaceApply" Content="선택한 표정 적용" Click="FaceClick" IsEnabled="False" HorizontalAlignment="Left"/>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Title}" Text="04   RGB 조명"/>
+     <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="왼쪽" Margin="0,0,0,6"/><TextBox x:Name="LeftColor" Text="#73E3C7" MaxLength="7" AutomationProperties.Name="왼쪽 RGB 색상"/></StackPanel><StackPanel Grid.Column="2"><TextBlock Text="오른쪽" Margin="0,0,0,6"/><TextBox x:Name="RightColor" Text="#A895F5" MaxLength="7" AutomationProperties.Name="오른쪽 RGB 색상"/></StackPanel></Grid>
+     <StackPanel Orientation="Horizontal" Margin="0,12,0,0"><Button x:Name="RgbApply" Content="조명 적용" Click="RgbClick" IsEnabled="False"/><Button x:Name="RgbOff" Content="조명 끄기" Click="RgbOffClick" IsEnabled="False"/></StackPanel>
+    </StackPanel></Border>
+   </StackPanel></ScrollViewer>
+  </Grid>
+  <Border Grid.Row="2" Background="#0B1115" CornerRadius="12" Padding="14"><DockPanel><TextBlock DockPanel.Dock="Top" Text="연결 · 전송 기록" Foreground="#91A8AF" FontSize="11" Margin="0,0,0,6"/><TextBox x:Name="LogBox" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0" FontSize="11" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/></DockPanel></Border>
+ </Grid>
+</UserControl>

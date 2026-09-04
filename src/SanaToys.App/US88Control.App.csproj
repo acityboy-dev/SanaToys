@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <!-- For the notification-area icon. WinForms is part of the desktop runtime that
          is already installed, so this costs nothing to deploy and saves hand-rolling
@@ -30,6 +30,7 @@
     <ProjectReference Include="..\Modules\WindowCapture\WindowCapture.Module.csproj" />
     <ProjectReference Include="..\Modules\ContextMenuCleaner\ContextMenuCleaner.Module.csproj" />
     <ProjectReference Include="..\Modules\ClassicCodexIcon\ClassicCodexIcon.Module.csproj" />
+    <ProjectReference Include="..\Modules\StackChan\StackChan.Module.csproj" />
   </ItemGroup>
 
   <ItemGroup>

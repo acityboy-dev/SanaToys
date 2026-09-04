@@ -7,6 +7,7 @@
         xmlns:capture="clr-namespace:SanaToys.WindowCapture;assembly=SanaToys.WindowCapture"
         xmlns:cleaner="clr-namespace:SanaToys.ContextMenuCleaner;assembly=SanaToys.ContextMenuCleaner"
         xmlns:classicCodex="clr-namespace:SanaToys.ClassicCodexIcon;assembly=SanaToys.ClassicCodexIcon"
+        xmlns:stackChan="clr-namespace:SanaToys.StackChan;assembly=SanaToys.StackChan"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="SanaToys" Icon="/Assets/US88Control.ico"
         Width="1240" Height="800"
@@ -1047,6 +1048,11 @@
                     <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="ClassicCodexIconNavDot" Style="{StaticResource NavBullet}" Fill="{StaticResource B.Ok}"/><TextBlock Text="Classic Codex Icon"/></StackPanel></TabItem.Header>
                     <classicCodex:ClassicCodexIconView x:Name="ClassicCodexIconPanel" />
                 </TabItem>
+                <TabItem Tag="StackChan">
+                    <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse Style="{StaticResource NavBullet}"/><TextBlock Text="StackChan"/></StackPanel></TabItem.Header>
+                    <stackChan:StackChanView />
+                </TabItem>
+
                 <TabItem Tag="USB Tree">
                     <TabItem.Header><StackPanel Orientation="Horizontal"><Ellipse x:Name="UsbTreeNavDot" Style="{StaticResource NavBullet}"/><TextBlock Text="USB Tree"/></StackPanel></TabItem.Header>
                     <Grid Margin="16,14,16,16">
