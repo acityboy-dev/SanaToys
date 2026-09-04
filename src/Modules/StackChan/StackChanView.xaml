@@ -18,6 +18,7 @@
      <ListBox x:Name="Devices" Height="90" Background="#10191E" Foreground="#EAF4F2" BorderThickness="0" Padding="5" DisplayMemberPath="Name" SelectionChanged="DeviceSelected"/>
      <TextBlock x:Name="ScanHint" Text="검색 대기 중" Foreground="#91A8AF" Margin="0,9,0,12" TextWrapping="Wrap"/>
      <StackPanel Orientation="Horizontal"><Button x:Name="ConnectButton" Content="연결" Click="ConnectClick" IsEnabled="False"/><Button x:Name="DisconnectButton" Content="연결 해제" Click="DisconnectClick" IsEnabled="False"/></StackPanel>
+     <Button x:Name="PcModeOffButton" Content="구 PC 모드 플래그 끄기 (AI Agent 복구)" Click="PcModeOffClick" IsEnabled="False" Margin="0,12,0,0" HorizontalAlignment="Left"/>
     </StackPanel></Border>
     <Border Style="{StaticResource Card}"><StackPanel>
      <Viewbox Height="140"><Canvas Width="270" Height="140"><Rectangle Width="230" Height="132" Canvas.Left="20" RadiusX="30" RadiusY="30" Fill="#0D1418" Stroke="#425A60" StrokeThickness="2"/><Ellipse x:Name="EyeL" Width="19" Height="24" Canvas.Left="73" Canvas.Top="44" Fill="#80ECD2"/><Ellipse x:Name="EyeR" Width="19" Height="24" Canvas.Left="178" Canvas.Top="44" Fill="#80ECD2"/><Rectangle x:Name="Mouth" Width="49" Height="7" RadiusX="4" RadiusY="4" Canvas.Left="110" Canvas.Top="90" Fill="#80ECD2"/></Canvas></Viewbox>
@@ -41,6 +42,28 @@
      <TextBlock Style="{StaticResource Title}" Text="03   표정"/>
      <WrapPanel x:Name="FaceButtons" Margin="0,0,0,12"/>
      <Button x:Name="FaceApply" Content="선택한 표정 적용" Click="FaceClick" IsEnabled="False" HorizontalAlignment="Left"/>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Title}" Text="05   USB 브리지 · AI Agent 입출력을 PC로"/>
+     <TextBlock Text="USB만 연결하면 AI Agent 대화는 그대로 유지되면서, 음성은 PC 스피커로 나오고 입력은 여기서 타이핑(또는 PC 마이크)합니다.&#10;기기 마이크·스피커는 자동으로 쉬고, USB를 빼면 3초 뒤 기기 스스로 복귀합니다. 브리지 패치가 적용된 펌웨어가 필요합니다." Foreground="#A9BABF" LineHeight="20" Margin="0,0,0,12" TextWrapping="Wrap"/>
+     <Grid Margin="0,0,0,10"><TextBlock x:Name="UsbStatus" Text="USB 기기 없음" Foreground="#73E3C7"/><TextBlock x:Name="AgentState" Text="" HorizontalAlignment="Right" Foreground="#9CAFB4"/></Grid>
+     <CheckBox x:Name="AutoBridge" Content="USB가 연결되면 PC 입출력 사용 (브리지 펌웨어 전용)" Foreground="#EDF5F4" IsChecked="False" Checked="AutoBridgeChanged" Unchecked="AutoBridgeChanged" Margin="0,0,0,12"/>
+     <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <TextBox x:Name="ChatInput" KeyDown="ChatKeyDown" AutomationProperties.Name="Agent에게 보낼 글" IsEnabled="False"/>
+      <Button x:Name="ChatSend" Grid.Column="2" Content="말하기" Click="ChatSendClick" IsEnabled="False" Margin="0"/>
+     </Grid>
+     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+      <Button x:Name="MicButton" Content="PC 마이크 켜기" Click="MicClick" IsEnabled="False"/>
+      <Button x:Name="AbortButton" Content="말 끊기" Click="AbortClick" IsEnabled="False"/>
+      <CheckBox x:Name="TextDirect" Content="음성 합성 대신 텍스트로 직접 전송(서버 지원 시)" Foreground="#EDF5F4" VerticalAlignment="Center" Margin="8,0,0,0"/>
+     </StackPanel>
+     <Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <TextBlock Text="입력용 PC 음성" VerticalAlignment="Center"/>
+      <ComboBox x:Name="VoiceList" Grid.Column="2" SelectionChanged="VoiceChanged" AutomationProperties.Name="타이핑을 읽어 줄 음성"/>
+     </Grid>
+     <TextBlock Text="대화" Foreground="#91A8AF" FontSize="11" Margin="0,12,0,4"/>
+     <TextBox x:Name="ChatLog" IsReadOnly="True" Height="120" Background="#10191E" BorderThickness="0" FontSize="12" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+     <TextBlock x:Name="UsbHint" Text="" FontSize="11" Foreground="#91A8AF" Margin="0,10,0,0" TextWrapping="Wrap"/>
     </StackPanel></Border>
     <Border Style="{StaticResource Card}"><StackPanel>
      <TextBlock Style="{StaticResource Title}" Text="04   RGB 조명"/>

@@ -43,6 +43,9 @@ public static class Protocol
         });
     }
 
+    /// <summary>BLE 설정 채널(3): 구 PC 모드 패치 펌웨어의 pc_mode 플래그를 끕니다. 켜져 있으면 AI Agent가 즉시 종료됩니다.</summary>
+    public static string PcModeOff() => JsonSerializer.Serialize(new { cmd = "setPcMode", data = new { enabled = false, serverUrl = "" } });
+
     public static string Rgb(string left, string right)
     {
         if (!Regex.IsMatch(left, "^#[0-9A-Fa-f]{6}$") || !Regex.IsMatch(right, "^#[0-9A-Fa-f]{6}$"))

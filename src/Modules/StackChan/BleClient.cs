@@ -88,7 +88,7 @@ public sealed class BleClient : IDisposable
                 var characteristics = await service.GetCharacteristicsAsync(BluetoothCacheMode.Uncached);
                 if (characteristics.Status != GattCommunicationStatus.Success) continue;
                 foreach (var characteristic in characteristics.Characteristics)
-                    foreach (int channel in new[] { 1, 2, 4 })
+                    foreach (int channel in new[] { 1, 2, 3, 4 })
                         if (characteristic.Uuid == Protocol.Characteristic(channel) &&
                             characteristic.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Write))
                             channels[channel] = characteristic;
