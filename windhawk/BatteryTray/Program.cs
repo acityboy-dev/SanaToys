@@ -56,9 +56,15 @@ internal static class Program
         var store = new StatusStore();
         using var cts = new CancellationTokenSource();
 
-        var monitor = new InzoneMonitor(store.Publish);
+        var monitor = new InzoneMonitor(s => store.Publish(s, "inzone"));
         var monitorThread = new Thread(() => monitor.Run(cts.Token)) { IsBackground = true, Name = "inzone" };
         monitorThread.Start();
+
+        // AirPods share the buds slots with INZONE; the store shows whichever
+        // source is actually connected.
+        var airpods = new AirPodsMonitor(s => store.Publish(s, "airpods"));
+        var airpodsThread = new Thread(() => airpods.Run(cts.Token)) { IsBackground = true, Name = "airpods" };
+        airpodsThread.Start();
 
         // A USB arrival/removal is worth re-checking both families right away:
         // plugging the mouse in with a cable is exactly such an event.
@@ -129,17 +135,37 @@ internal sealed class StatusStore
     /// </summary>
     private static readonly Encoding AnsiEncoding = GetAnsi();
 
+    // Newest reading per slot and source. Several sources may feed one slot
+    // (INZONE and AirPods both feed BUDSL/BUDSR); _latest is the one shown.
+    private readonly Dictionary<(string Slot, string Source), BatteryStatus> _bySource = new();
+    private readonly Dictionary<(string Slot, string Source), long> _stamp = new();
     private readonly Dictionary<string, BatteryStatus> _latest = new();
     private readonly object _gate = new();
     private string _lastRendered = "";
+    private long _sequence;
 
-    public void Publish(IEnumerable<BatteryStatus> statuses)
+    public void Publish(IEnumerable<BatteryStatus> statuses) => Publish(statuses, "default");
+
+    public void Publish(IEnumerable<BatteryStatus> statuses, string source)
     {
         lock (_gate)
         {
             foreach (var s in statuses)
-                if (!string.IsNullOrEmpty(s.Slot))
-                    _latest[s.Slot] = s;
+            {
+                if (string.IsNullOrEmpty(s.Slot)) continue;
+                _bySource[(s.Slot, source)] = s;
+                _stamp[(s.Slot, source)] = ++_sequence;
+            }
+            // Per slot: the most recently updated connected source, else the
+            // most recently updated one.
+            foreach (var slot in _bySource.Keys.Select(k => k.Slot).Distinct().ToList())
+            {
+                var pick = _bySource.Where(kv => kv.Key.Slot == slot)
+                    .OrderByDescending(kv => kv.Value.Percent >= 0)
+                    .ThenByDescending(kv => _stamp[kv.Key])
+                    .First().Value;
+                _latest[slot] = pick;
+            }
 
             string body = Render();
             if (body == _lastRendered) return;   // nothing changed but the clock

@@ -26,7 +26,12 @@ powershell -ExecutionPolicy Bypass -File .\BatteryTray\Install-BatteryTray.ps1
 - 첫 줄: 두 모드를 Windhawk 번들 clang으로 빌드해 설치하고, 설정을 그대로 넣고, 원본 `windows-11-taskbar-styler`가
   있으면 비활성화한 뒤 Windhawk를 재시작한다(태스크바가 한 번 깜빡임).
 - 둘째 줄: BatteryTray를 `C:\ProgramData\BatteryTray\app`에 게시하고 로그온 예약 작업 `BatteryTray`를 등록·시작한다.
-  Razer 무선 마우스 / Sony INZONE Buds가 없으면 생략해도 된다 — 미디어 · Lock · 오디오 섹션은 BatteryTray와 무관하고, 배터리 섹션만 값을 받지 못한다.
+  Razer 무선 마우스 / Sony INZONE Buds / AirPods가 없으면 생략해도 된다 — 미디어 · Lock · 오디오 섹션은 BatteryTray와 무관하고, 배터리 섹션만 값을 받지 못한다.
+  - 마우스(`MOUSE`): 이름에 Viper 또는 DeathAdder가 들어간 Razer 기기. DeathAdder V3 Pro처럼 배터리 리포트가
+    마우스 컬렉션(MI_00)에 있어 읽기 권한으로 열리지 않는 기기는 쓰기 전용 핸들로 feature report를 주고받는다.
+  - 이어폰(`BUDSL`/`BUDSR`): INZONE Buds 동글, 또는 페어링된 AirPods. AirPods는 블루투스 연결 여부를 따르고,
+    좌우 배터리(10% 단위)는 AirPods가 내보내는 Apple BLE 광고(proximity pairing)에서 읽는다.
+    둘 다 있으면 연결된 쪽이 표시된다.
 
 ### 태스크바 막대(독) 길이
 

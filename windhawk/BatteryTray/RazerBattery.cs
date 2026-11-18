@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using HidSharp;
+using Microsoft.Win32.SafeHandles;
 
 namespace BatteryTray;
 
@@ -56,29 +58,44 @@ public static class RazerBattery
         return results;
     }
 
+    // Mice the skin's MOUSE slot accepts. Other Razer devices are still queried
+    // but not displayed.
+    private static readonly string[] MouseNames = { "Viper", "DeathAdder" };
+
     private static BatteryStatus? QueryDevice(HidDevice dev, string product, Action<string>? log)
     {
-        HidStream? stream = null;
+        IFeatureChannel? channel = null;
         try
         {
-            if (!dev.TryOpen(out stream)) return null;
-            stream.ReadTimeout = stream.WriteTimeout = 1000;
+            if (dev.TryOpen(out var stream))
+            {
+                stream.ReadTimeout = stream.WriteTimeout = 1000;
+                channel = new HidSharpChannel(stream);
+            }
+            else
+            {
+                // When the vendor reports sit on the mouse collection itself
+                // (DeathAdder V3 Pro: MI_00), Windows keeps read access to
+                // itself and a read/write open fails with ACCESS_DENIED.
+                // Feature reports still work on a handle opened without it.
+                channel = RawFeatureChannel.Open(dev.DevicePath);
+                if (channel == null) { log?.Invoke("  open failed"); return null; }
+                log?.Invoke("  using raw feature handle (no read access)");
+            }
 
             IEnumerable<byte> tids = KnownTids.TryGetValue(dev.DevicePath, out var known)
                 ? new[] { known } : TransactionIds;
 
             foreach (byte tid in tids)
             {
-                var level = Exchange(stream, tid, 0x07, 0x80, log);
+                var level = Exchange(channel, tid, 0x07, 0x80, log);
                 if (level == null) continue;
 
                 KnownTids[dev.DevicePath] = tid;
                 int percent = (int)Math.Round(level.Value / 255.0 * 100);
-                bool charging = Exchange(stream, tid, 0x07, 0x84, log) == 1;
+                bool charging = Exchange(channel, tid, 0x07, 0x84, log) == 1;
                 log?.Invoke($"  ok tid=0x{tid:X2} raw={level} -> {percent}% charging={charging}");
-                // Only the mouse has a slot in the skin today; other Razer
-                // devices still get queried but are not displayed.
-                string slot = product.Contains("Viper", StringComparison.OrdinalIgnoreCase) ? "MOUSE" : "";
+                string slot = MouseNames.Any(n => product.Contains(n, StringComparison.OrdinalIgnoreCase)) ? "MOUSE" : "";
                 return new BatteryStatus(slot, product, percent, charging);
             }
             return null;
@@ -88,11 +105,11 @@ public static class RazerBattery
             log?.Invoke($"  error: {ex.Message}");
             return null;
         }
-        finally { stream?.Dispose(); }
+        finally { channel?.Dispose(); }
     }
 
     /// <summary>Send one command and return response args[1], or null on failure.</summary>
-    private static byte? Exchange(HidStream stream, byte tid, byte cls, byte cmd, Action<string>? log)
+    private static byte? Exchange(IFeatureChannel stream, byte tid, byte cls, byte cmd, Action<string>? log)
     {
         var buf = new byte[ReportLen + 1]; // [0] = HID report id 0
         buf[1 + 0] = 0x00;                 // status: new command
@@ -126,5 +143,63 @@ public static class RazerBattery
         byte crc = 0;
         for (int i = 2; i < 88; i++) crc ^= buf[1 + i];
         return crc;
+    }
+
+    private interface IFeatureChannel : IDisposable
+    {
+        void SetFeature(byte[] buf);
+        void GetFeature(byte[] buf);
+    }
+
+    private sealed class HidSharpChannel(HidStream stream) : IFeatureChannel
+    {
+        public void SetFeature(byte[] buf) => stream.SetFeature(buf);
+        public void GetFeature(byte[] buf) => stream.GetFeature(buf);
+        public void Dispose() => stream.Dispose();
+    }
+
+    private sealed class RawFeatureChannel : IFeatureChannel
+    {
+        private const uint GenericWrite = 0x40000000;
+        private const uint ShareReadWrite = 3;
+        private const uint OpenExisting = 3;
+        private readonly SafeFileHandle _handle;
+
+        private RawFeatureChannel(SafeFileHandle handle) => _handle = handle;
+
+        public static RawFeatureChannel? Open(string path)
+        {
+            foreach (uint access in new[] { GenericWrite, 0u })
+            {
+                var h = CreateFile(path, access, ShareReadWrite, IntPtr.Zero, OpenExisting, 0, IntPtr.Zero);
+                if (!h.IsInvalid) return new RawFeatureChannel(h);
+                h.Dispose();
+            }
+            return null;
+        }
+
+        public void SetFeature(byte[] buf)
+        {
+            if (!HidD_SetFeature(_handle, buf, buf.Length))
+                throw new IOException($"HidD_SetFeature failed ({Marshal.GetLastWin32Error()})");
+        }
+
+        public void GetFeature(byte[] buf)
+        {
+            if (!HidD_GetFeature(_handle, buf, buf.Length))
+                throw new IOException($"HidD_GetFeature failed ({Marshal.GetLastWin32Error()})");
+        }
+
+        public void Dispose() => _handle.Dispose();
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr security,
+            uint disposition, uint flags, IntPtr template);
+
+        [DllImport("hid.dll", SetLastError = true)]
+        private static extern bool HidD_SetFeature(SafeFileHandle h, byte[] buf, int len);
+
+        [DllImport("hid.dll", SetLastError = true)]
+        private static extern bool HidD_GetFeature(SafeFileHandle h, byte[] buf, int len);
     }
 }
