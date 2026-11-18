@@ -1,0 +1,158 @@
+{
+    "id":  "local@windows-11-taskbar-styler-fork",
+    "version":  "2.17-26200.9711",
+    "include":  "explorer.exe",
+    "exclude":  "",
+    "architecture":  "x86-64",
+    "loggingEnabled":  0,
+    "settings":  [
+                     {
+                         "name":  "controlStyles[0].styles[0]",
+                         "kind":  "String",
+                         "value":  "Background:=<WindhawkBlur BlurAmount=\"6\" TintColor=\"#60F2F2F2\"/>"
+                     },
+                     {
+                         "name":  "controlStyles[0].styles[1]",
+                         "kind":  "String",
+                         "value":  ""
+                     },
+                     {
+                         "name":  "controlStyles[0].target",
+                         "kind":  "String",
+                         "value":  "Taskbar.TaskbarFrame > Grid#RootGrid"
+                     },
+                     {
+                         "name":  "controlStyles[1].styles[0]",
+                         "kind":  "String",
+                         "value":  "Background:=<WindhawkBlur BlurAmount=\"6\" TintColor=\"#60F2F2F2\"/>"
+                     },
+                     {
+                         "name":  "controlStyles[1].styles[1]",
+                         "kind":  "String",
+                         "value":  "BorderThickness=1.25"
+                     },
+                     {
+                         "name":  "controlStyles[1].styles[2]",
+                         "kind":  "String",
+                         "value":  "BorderBrush=#33000000"
+                     },
+                     {
+                         "name":  "controlStyles[1].styles[3]",
+                         "kind":  "String",
+                         "value":  ""
+                     },
+                     {
+                         "name":  "controlStyles[1].target",
+                         "kind":  "String",
+                         "value":  "MenuFlyoutPresenter > Border"
+                     },
+                     {
+                         "name":  "controlStyles[2].styles[0]",
+                         "kind":  "String",
+                         "value":  "BorderThickness=1.25"
+                     },
+                     {
+                         "name":  "controlStyles[2].styles[1]",
+                         "kind":  "String",
+                         "value":  "BorderBrush=#33000000"
+                     },
+                     {
+                         "name":  "controlStyles[2].styles[2]",
+                         "kind":  "String",
+                         "value":  ""
+                     },
+                     {
+                         "name":  "controlStyles[2].target",
+                         "kind":  "String",
+                         "value":  "Border#OverflowFlyoutBackgroundBorder"
+                     },
+                     {
+                         "name":  "controlStyles[3].styles[0]",
+                         "kind":  "String",
+                         "value":  "BorderThickness=1.25"
+                     },
+                     {
+                         "name":  "controlStyles[3].styles[1]",
+                         "kind":  "String",
+                         "value":  "BorderBrush=#33000000"
+                     },
+                     {
+                         "name":  "controlStyles[3].styles[2]",
+                         "kind":  "String",
+                         "value":  ""
+                     },
+                     {
+                         "name":  "controlStyles[3].target",
+                         "kind":  "String",
+                         "value":  "Windows.UI.Xaml.Controls.ToolTip > Windows.UI.Xaml.Controls.ContentPresenter#LayoutRoot"
+                     },
+                     {
+                         "name":  "controlStyles[4].styles[0]",
+                         "kind":  "String",
+                         "value":  "BorderThickness=1"
+                     },
+                     {
+                         "name":  "controlStyles[4].styles[1]",
+                         "kind":  "String",
+                         "value":  "BorderBrush=#33000000"
+                     },
+                     {
+                         "name":  "controlStyles[4].styles[2]",
+                         "kind":  "String",
+                         "value":  ""
+                     },
+                     {
+                         "name":  "controlStyles[4].target",
+                         "kind":  "String",
+                         "value":  "Windows.UI.Xaml.Controls.Grid#HoverFlyoutGrid > Windows.UI.Xaml.Controls.Border#HoverFlyoutBackground"
+                     },
+                     {
+                         "name":  "controlStyles[5].styles[0]",
+                         "kind":  "String",
+                         "value":  "Visibility=Collapsed"
+                     },
+                     {
+                         "name":  "controlStyles[5].styles[1]",
+                         "kind":  "String",
+                         "value":  ""
+                     },
+                     {
+                         "name":  "controlStyles[5].target",
+                         "kind":  "String",
+                         "value":  "Windows.UI.Xaml.Controls.MenuFlyoutItem[Text=AMD Software: Adrenalin Edition]"
+                     },
+                     {
+                         "name":  "controlStyles[6].target",
+                         "kind":  "String",
+                         "value":  ""
+                     },
+                     {
+                         "name":  "styleConstants[0]",
+                         "kind":  "String",
+                         "value":  "mbg=<WindhawkBlur BlurAmount=\"6\" TintColor=\"#60F2F2F2\"/>"
+                     },
+                     {
+                         "name":  "styleConstants[1]",
+                         "kind":  "String",
+                         "value":  ""
+                     },
+                     {
+                         "name":  "theme",
+                         "kind":  "String",
+                         "value":  "Luminosity_variant_Dock"
+                     },
+                     {
+                         "name":  "themeResourceVariables[0]",
+                         "kind":  "String",
+                         "value":  ""
+                     },
+                     {
+                         "name":  "xamlDiagnosticsHandling",
+                         "kind":  "String",
+                         "value":  "alert"
+                     }
+                 ],
+    "localStorage":  [
+
+                     ]
+}

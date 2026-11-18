@@ -1,0 +1,227 @@
+{
+    "id":  "local@battery-island3",
+    "version":  "0.11.21",
+    "include":  "explorer.exe",
+    "exclude":  "",
+    "architecture":  "x86-64",
+    "loggingEnabled":  1,
+    "settings":  [
+                     {
+                         "name":  "AudioEarbudsKeywords",
+                         "kind":  "String",
+                         "value":  "Buds;Earbuds"
+                     },
+                     {
+                         "name":  "AudioExclude",
+                         "kind":  "String",
+                         "value":  "Chat"
+                     },
+                     {
+                         "name":  "AudioHeadsetKeywords",
+                         "kind":  "String",
+                         "value":  "Headset;Barracuda"
+                     },
+                     {
+                         "name":  "AudioIsland",
+                         "kind":  "DWord",
+                         "value":  1
+                     },
+                     {
+                         "name":  "AudioSetComms",
+                         "kind":  "DWord",
+                         "value":  0
+                     },
+                     {
+                         "name":  "AudioSwitchSound",
+                         "kind":  "String",
+                         "value":  "C:\\Windows\\Media\\Windows Background.wav"
+                     },
+                     {
+                         "name":  "BlurAmount",
+                         "kind":  "DWord",
+                         "value":  6
+                     },
+                     {
+                         "name":  "CollapsedWidth",
+                         "kind":  "DWord",
+                         "value":  138
+                     },
+                     {
+                         "name":  "DockBottom",
+                         "kind":  "DWord",
+                         "value":  1435
+                     },
+                     {
+                         "name":  "DockLeft",
+                         "kind":  "DWord",
+                         "value":  450
+                     },
+                     {
+                         "name":  "DockTop",
+                         "kind":  "DWord",
+                         "value":  1387
+                     },
+                     {
+                         "name":  "DragToMove",
+                         "kind":  "DWord",
+                         "value":  1
+                     },
+                     {
+                         "name":  "ExpandedHeight",
+                         "kind":  "DWord",
+                         "value":  150
+                     },
+                     {
+                         "name":  "ExpandedWidth",
+                         "kind":  "DWord",
+                         "value":  240
+                     },
+                     {
+                         "name":  "FreeAnchor",
+                         "kind":  "String",
+                         "value":  "bottom-right"
+                     },
+                     {
+                         "name":  "FreeHeight",
+                         "kind":  "DWord",
+                         "value":  48
+                     },
+                     {
+                         "name":  "FreeMonitor",
+                         "kind":  "String",
+                         "value":  "DEF2700"
+                     },
+                     {
+                         "name":  "FreeX",
+                         "kind":  "DWord",
+                         "value":  8
+                     },
+                     {
+                         "name":  "FreeY",
+                         "kind":  "DWord",
+                         "value":  8
+                     },
+                     {
+                         "name":  "Gap",
+                         "kind":  "DWord",
+                         "value":  8
+                     },
+                     {
+                         "name":  "IslandGap",
+                         "kind":  "DWord",
+                         "value":  8
+                     },
+                     {
+                         "name":  "IslandPadLeft",
+                         "kind":  "DWord",
+                         "value":  4
+                     },
+                     {
+                         "name":  "IslandPadRight",
+                         "kind":  "DWord",
+                         "value":  0
+                     },
+                     {
+                         "name":  "LockGap",
+                         "kind":  "DWord",
+                         "value":  0
+                     },
+                     {
+                         "name":  "LockIsland",
+                         "kind":  "DWord",
+                         "value":  1
+                     },
+                     {
+                         "name":  "MediaBrowserArtFilter",
+                         "kind":  "DWord",
+                         "value":  0
+                     },
+                     {
+                         "name":  "MediaGap",
+                         "kind":  "DWord",
+                         "value":  8
+                     },
+                     {
+                         "name":  "MediaIsland",
+                         "kind":  "DWord",
+                         "value":  1
+                     },
+                     {
+                         "name":  "MediaTextMaxWidth",
+                         "kind":  "DWord",
+                         "value":  500
+                     },
+                     {
+                         "name":  "MediaVisualizer",
+                         "kind":  "DWord",
+                         "value":  1
+                     },
+                     {
+                         "name":  "MediaVizGainDb",
+                         "kind":  "DWord",
+                         "value":  12
+                     },
+                     {
+                         "name":  "PollSeconds",
+                         "kind":  "DWord",
+                         "value":  3
+                     },
+                     {
+                         "name":  "PositionMode",
+                         "kind":  "String",
+                         "value":  "free"
+                     },
+                     {
+                         "name":  "Saturation",
+                         "kind":  "DWord",
+                         "value":  180
+                     },
+                     {
+                         "name":  "SnapDistance",
+                         "kind":  "DWord",
+                         "value":  24
+                     },
+                     {
+                         "name":  "SnapMargin",
+                         "kind":  "DWord",
+                         "value":  8
+                     },
+                     {
+                         "name":  "TintAlpha",
+                         "kind":  "DWord",
+                         "value":  96
+                     },
+                     {
+                         "name":  "TintColor",
+                         "kind":  "String",
+                         "value":  "F2F2F2"
+                     }
+                 ],
+    "localStorage":  [
+                         {
+                             "name":  "FreeMonitorDrag",
+                             "kind":  "String",
+                             "value":  "\\\\?\\DISPLAY#DEF2700#7&1635d8bf&0&UID260#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}"
+                         },
+                         {
+                             "name":  "FreeXBase",
+                             "kind":  "DWord",
+                             "value":  8
+                         },
+                         {
+                             "name":  "FreeXDrag",
+                             "kind":  "DWord",
+                             "value":  8
+                         },
+                         {
+                             "name":  "FreeYBase",
+                             "kind":  "DWord",
+                             "value":  8
+                         },
+                         {
+                             "name":  "FreeYDrag",
+                             "kind":  "DWord",
+                             "value":  2504
+                         }
+                     ]
+}

@@ -1,0 +1,2 @@
+# Keep mod sources byte-identical to what is installed in Windhawk's ModsSource.
+*.wh.cpp -text
