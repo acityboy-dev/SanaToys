@@ -33,7 +33,10 @@ public sealed class AirPodsMonitor
     private ushort _modelId;
     private Reading? _reading;
 
+    private readonly Dictionary<ulong, Sender> _senders = new();
+
     private sealed record Reading(int Left, int Right, bool ChargingLeft, bool ChargingRight, short Rssi, DateTime At);
+    private sealed record Sender(double Rssi, Reading Last);
 
     public AirPodsMonitor(Action<List<BatteryStatus>> publish) => _publish = publish;
 
@@ -115,18 +118,24 @@ public sealed class AirPodsMonitor
             bool changed;
             lock (_gate)
             {
-                ushort model = (ushort)((data[3] << 8) | data[4]);
+                // Model id is little-endian: AirPods Pro PID 0x2027 arrives as 27 20.
+                ushort model = (ushort)(data[3] | (data[4] << 8));
                 if (_modelId != 0 && model != _modelId) continue;
 
-                // Keep the strongest recent sender; a weaker one only replaces
-                // it once ours has gone stale.
-                if (_reading != null && DateTime.UtcNow - _reading.At < AdvertisementMaxAge
-                    && reading.Rssi < _reading.Rssi - 10)
-                    continue;
+                // Someone nearby may wear the same model. Track every sender
+                // with a smoothed signal strength and show the closest one.
+                var now = DateTime.UtcNow;
+                _senders.TryGetValue(args.BluetoothAddress, out var prev);
+                double rssi = prev == null ? reading.Rssi : prev.Rssi * 0.7 + reading.Rssi * 0.3;
+                _senders[args.BluetoothAddress] = new Sender(rssi, reading);
+                foreach (var stale in _senders.Where(kv => now - kv.Value.Last.At > AdvertisementMaxAge)
+                             .Select(kv => kv.Key).ToList())
+                    _senders.Remove(stale);
+                var best = _senders.Values.MaxBy(s => s.Rssi)!.Last;
 
-                changed = _reading == null || _reading.Left != reading.Left || _reading.Right != reading.Right
-                    || _reading.ChargingLeft != reading.ChargingLeft || _reading.ChargingRight != reading.ChargingRight;
-                _reading = reading;
+                changed = _reading == null || _reading.Left != best.Left || _reading.Right != best.Right
+                    || _reading.ChargingLeft != best.ChargingLeft || _reading.ChargingRight != best.ChargingRight;
+                _reading = best;
             }
             if (changed) _wake.Set();
         }
@@ -137,19 +146,19 @@ public sealed class AirPodsMonitor
     ///   [0]=0x07 [1]=0x19 [2]=prefix [3,4]=model [5]=status
     ///   [6]=pod levels (nibbles) [7]=charging flags (high) | case level (low) ...
     /// Levels are 0..10 (x10 %), 15 = unknown. Status bit 0x20 tells which
-    /// nibble of [6] is the left pod.
+    /// nibble of [6] is the left pod: set = low nibble (as OpenPods reads it).
     /// </summary>
     private static Reading? Parse(byte[] d, short rssi)
     {
         if (d.Length < 8 || d[0] != 0x07 || d[1] != 0x19) return null;
 
-        bool leftFirst = (d[5] & 0x20) != 0;
+        bool leftLow = (d[5] & 0x20) != 0;
         int hi = d[6] >> 4, lo = d[6] & 0x0F;
-        int left = leftFirst ? hi : lo;
-        int right = leftFirst ? lo : hi;
+        int left = leftLow ? lo : hi;
+        int right = leftLow ? hi : lo;
         int flags = d[7] >> 4;
-        bool chgLeft = (flags & (leftFirst ? 0b10 : 0b01)) != 0;
-        bool chgRight = (flags & (leftFirst ? 0b01 : 0b10)) != 0;
+        bool chgLeft = (flags & (leftLow ? 0b01 : 0b10)) != 0;
+        bool chgRight = (flags & (leftLow ? 0b10 : 0b01)) != 0;
 
         static int Pct(int n) => n <= 10 ? n * 10 : -1;
         return new Reading(Pct(left), Pct(right), chgLeft, chgRight, rssi, DateTime.UtcNow);
