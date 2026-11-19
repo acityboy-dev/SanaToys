@@ -1,6 +1,6 @@
 {
     "id":  "local@battery-island3",
-    "version":  "0.11.21",
+    "version":  "0.11.22",
     "include":  "explorer.exe",
     "exclude":  "",
     "architecture":  "x86-64",

@@ -2,7 +2,7 @@
 // @id              battery-island3
 // @name            Battery Island
 // @description     A pill island left of the taskbar dock showing wireless device battery as donut gauges, expanding on hover
-// @version         0.11.21
+// @version         0.11.22
 // @author          sana
 // @include         explorer.exe
 // @compilerOptions -lole32 -ldwmapi -lgdi32 -luser32 -lgdiplus -lshell32 -lruntimeobject -luuid -ldxguid -lwindowsapp -lwindowscodecs -lshlwapi -lksuser -lwinmm
@@ -226,6 +226,10 @@ struct Settings {
     bool freeMode = false;
     int freeX = 8, freeY = 8, freeH = 48;
     bool freeAnchorBR = true;
+    // bottom-right anchor only: FreeX is the margin from the monitor's LEFT
+    // edge instead (set by dropping the island on the left half), so a
+    // growing pill extends to the right rather than off the monitor.
+    bool freeFromLeft = false;
     std::wstring freeMonitor = L"DEF2700";
     bool dragToMove = true;
     int snapDistance = 24;
@@ -314,6 +318,7 @@ static void LoadSettings() {
 
     // A position dragged into place wins over the stored setting - until the
     // setting itself is edited, which is the signal to go back to it.
+    g_settings.freeFromLeft = false;
     if (g_settings.freeMode) {
         const int kUnset = INT_MIN;
         int baseX = Wh_GetIntValue(L"FreeXBase", kUnset);
@@ -324,6 +329,7 @@ static void LoadSettings() {
             dragX != kUnset && dragY != kUnset) {
             g_settings.freeX = dragX;
             g_settings.freeY = dragY;
+            g_settings.freeFromLeft = Wh_GetIntValue(L"FreeFromLeftDrag", 0) != 0;
             WCHAR device[256] = {};
             if (Wh_GetStringValue(L"FreeMonitorDrag", device, 256) > 0 && device[0]) {
                 g_settings.freeMonitor = device;
@@ -1310,7 +1316,17 @@ static RECT FreeAnchorRect() {
 static int PillLeft() {
     if (!g_settings.freeMode) return g_settings.dockLeft - g_settings.gap - PillW();
     if (!g_settings.freeAnchorBR) return g_settings.freeX;
-    return FreeAnchorRect().right - g_settings.freeX - PillW();
+    RECT rc = FreeAnchorRect();
+    int left = g_settings.freeFromLeft ? rc.left + g_settings.freeX
+                                       : rc.right - g_settings.freeX - PillW();
+    // A long track name must not push the island onto the next monitor: keep
+    // it inside the anchor monitor's work area, the far edge giving way first.
+    // Not while dragging - the pill has to be able to cross to another monitor.
+    if (!g_dragging) {
+        if (left + PillW() > rc.right) left = rc.right - PillW();
+        if (left < rc.left) left = rc.left;
+    }
+    return left;
 }
 static int PillTop() {
     if (!g_settings.freeMode) return g_settings.dockTop;
@@ -1334,6 +1350,14 @@ static void SetFreePositionFromRect(int left, int top) {
     {
         std::wstring id = MonitorInterfaceId(monitor);
         g_settings.freeMonitor = id.empty() ? MonitorDeviceName(monitor) : id;
+    }
+    // Keep the edge nearer to the drop fixed: on the left half of the
+    // monitor the island grows to the right, on the right half to the left.
+    g_settings.freeFromLeft = centre.x < (info.rcWork.left + info.rcWork.right) / 2;
+    if (g_settings.freeFromLeft) {
+        g_settings.freeX = left - info.rcWork.left;
+        g_settings.freeY = info.rcWork.bottom - (top + PillH());
+        return;
     }
     g_settings.freeX = info.rcWork.right - (left + PillW());
     g_settings.freeY = info.rcWork.bottom - (top + PillH());
@@ -2089,7 +2113,9 @@ static void RenderPill() {
 // The pill's right edge is the fixed one everywhere but the free top-left
 // anchor: docked it hangs off the dock box, anchored bottom-right off the
 // monitor corner.
-static bool PillRightAnchored() { return !(g_settings.freeMode && !g_settings.freeAnchorBR); }
+static bool PillRightAnchored() {
+    return !(g_settings.freeMode && (!g_settings.freeAnchorBR || g_settings.freeFromLeft));
+}
 
 // The width the pill can grow to (media text at its maximum).
 static int PillMaxW() {
@@ -2793,9 +2819,10 @@ static LRESULT CALLBACK PillWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             Wh_SetIntValue(L"FreeYDrag", g_settings.freeY);
             Wh_SetIntValue(L"FreeXBase", Wh_GetIntSetting(L"FreeX"));
             Wh_SetIntValue(L"FreeYBase", Wh_GetIntSetting(L"FreeY"));
+            Wh_SetIntValue(L"FreeFromLeftDrag", g_settings.freeFromLeft ? 1 : 0);
             Wh_SetStringValue(L"FreeMonitorDrag", g_settings.freeMonitor.c_str());
-            FileLog(L"dragged to %d,%d on %s", g_settings.freeX, g_settings.freeY,
-                    g_settings.freeMonitor.c_str());
+            FileLog(L"dragged to %d,%d on %s (%s edge)", g_settings.freeX, g_settings.freeY,
+                    g_settings.freeMonitor.c_str(), g_settings.freeFromLeft ? L"left" : L"right");
             PinAboveTaskbar();
         }
         return 0;

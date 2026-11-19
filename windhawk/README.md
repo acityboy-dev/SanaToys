@@ -5,7 +5,7 @@
 | 경로 | 내용 |
 |---|---|
 | `mods/local@windows-11-taskbar-styler-fork.wh.cpp` | Windows 11 Taskbar Styler 포크 (v2.17-26200.9711, Dock 테마 수정 + 유리 외곽선). 원본은 m417z, GPL-3.0 |
-| `mods/local@battery-island3.wh.cpp` | Battery Island (v0.11.21) — 미디어 · Lock 키 · 배터리 · 오디오 섹션을 가진 플레이트 위젯 |
+| `mods/local@battery-island3.wh.cpp` | Battery Island (v0.11.22) — 미디어 · Lock 키 · 배터리 · 오디오 섹션을 가진 플레이트 위젯 |
 | `settings/*.json` | 두 모드의 Windhawk 설정값 스냅샷 (레지스트리에서 추출) |
 | `Install-WindhawkMods.ps1` | 모드 컴파일 → 설치 → 설정 적용 |
 | `Export-ModSettings.ps1` | 현재 PC의 설정을 `settings/*.json`으로 다시 추출 |
