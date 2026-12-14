@@ -2,7 +2,7 @@
 // @id              battery-island3
 // @name            Battery Island
 // @description     A pill island left of the taskbar dock showing wireless device battery as donut gauges, expanding on hover
-// @version         0.11.22
+// @version         0.11.23
 // @author          sana
 // @include         explorer.exe
 // @compilerOptions -lole32 -ldwmapi -lgdi32 -luser32 -lgdiplus -lshell32 -lruntimeobject -luuid -ldxguid -lwindowsapp -lwindowscodecs -lshlwapi -lksuser -lwinmm
@@ -1299,7 +1299,7 @@ static BOOL CALLBACK FindMonitorProc(HMONITOR monitor, HDC, LPRECT, LPARAM lp) {
     return FALSE;
 }
 
-static RECT FreeAnchorRect() {
+static RECT LookupFreeAnchorRect() {
     MonitorLookup look = {&g_settings.freeMonitor, {}, false};
     if (!g_settings.freeMonitor.empty()) {
         EnumDisplayMonitors(nullptr, nullptr, FindMonitorProc, (LPARAM)&look);
@@ -1311,6 +1311,25 @@ static RECT FreeAnchorRect() {
         look.rc = info.rcWork;
     }
     return look.rc;
+}
+
+// The lookup asks the driver for each monitor's interface ID until one
+// matches (~0.8ms a monitor), and the pill position is derived several times
+// a frame - which made every animation frame 6-19ms slower, the most on
+// monitors late in the enumeration order. The result is kept for a second:
+// a changed anchor (drag) looks up again at once, and monitors being
+// re-arranged or a work area changing is picked up within that second.
+static RECT FreeAnchorRect() {
+    static std::wstring cachedFor;
+    static RECT cached = {};
+    static ULONGLONG cachedAt = 0;
+    ULONGLONG now = GetTickCount64();
+    if (cachedAt == 0 || now - cachedAt > 1000 || cachedFor != g_settings.freeMonitor) {
+        cached = LookupFreeAnchorRect();
+        cachedFor = g_settings.freeMonitor;
+        cachedAt = now;
+    }
+    return cached;
 }
 
 static int PillLeft() {
