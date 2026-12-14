@@ -427,3 +427,6 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# Desktop pet: kept locally, not part of this repository
+desktoppet/
