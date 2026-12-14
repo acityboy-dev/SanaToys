@@ -1,11 +1,10 @@
 # SanaToys
 
-개인 Windows PC용 유틸리티 모음. 트레이에 상주하는 허브 앱(SanaToys)과, 따로 동작하는 데스크톱 펫 · Windhawk 모드 묶음으로 이루어져 있다.
+개인 Windows PC용 유틸리티 모음. 트레이에 상주하는 허브 앱(SanaToys)과, 따로 동작하는 Windhawk 모드 묶음으로 이루어져 있다.
 
 | 경로 | 내용 | 문서 |
 |---|---|---|
 | `src/` | **SanaToys 앱** — 작은 도구들을 한곳에서 실행 · 관리하는 WPF 트레이 앱 | 아래 |
-| `desktoppet/` | GPU 가속 2D 데스크톱 펫 (Win32 + DirectComposition + Direct2D) | [desktoppet/README.md](desktoppet/README.md) |
 | `windhawk/` | Windows 11 태스크바 스타일러 포크, Battery Island 위젯, 배터리 수집기 BatteryTray | [windhawk/README.md](windhawk/README.md) |
 | `docs/` | US88 패널 프로토콜 분석과 작업 기록 | [docs/US88Control.README.md](docs/US88Control.README.md) |
 | `tools/` | US88 USB 캡처 · 분석 스크립트(Python), 디스플레이 모드 · 아이콘 생성 스크립트 | — |
